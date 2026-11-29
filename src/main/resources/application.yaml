@@ -20,7 +20,7 @@ jwt:
 
 member-number:
   min: 100
-  max: 999
+  max: 9999
   max-attempts: 10
 
 museumly:

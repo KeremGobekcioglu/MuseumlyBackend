@@ -3,6 +3,7 @@ package com.kg.museumly.backend.service;
 import com.kg.museumly.backend.entity.User;
 import com.kg.museumly.backend.exception.ApiException;
 import com.kg.museumly.backend.repository.UserRepository;
+import org.postgresql.util.PSQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -67,7 +68,7 @@ public class UserService {
      */
     // Must not run inside an outer @Transactional: each save needs its own transaction,
     // so a UNIQUE violation fails right here and the next attempt starts clean.
-    public User findOrCreateByGoogleSub(String googleSub, String email,String displayName, String pictureUrl) {
+    public User findOrCreateByGoogleSub(String googleSub, String email, String displayName, String pictureUrl) {
         Optional<User> existingUser = userRepository.findByGoogleSub(googleSub);
         if (existingUser.isPresent())
         {
@@ -81,14 +82,22 @@ public class UserService {
             User newUser = new User(UUID.randomUUID(), googleSub, email, memberNumber,
                     displayName, pictureUrl, Instant.now());
             try {
-                return userRepository.saveAndFlush(newUser);
+                User saved = userRepository.saveAndFlush(newUser);
+                if (attempt > 3) {
+                    log.warn("Member number needed {} attempts in range {}-{}. Range is filling up, expand soon.",
+                            attempt, memberNumberMin, memberNumberMax);
+                }
+                return saved;
             }
             catch (DataIntegrityViolationException e)
             {
-                // Same person signed up at the same moment (google_sub taken): use that row.
-                Optional<User> createdMeanwhile = userRepository.findByGoogleSub(googleSub);
-                if (createdMeanwhile.isPresent()) {
-                    return createdMeanwhile.get();
+                String constraint = violatedConstraint(e);
+                if ("users_google_sub_key".equals(constraint)) {
+                    // Same person signed up at the same moment: use that row.
+                    return userRepository.findByGoogleSub(googleSub).orElseThrow(() -> e);
+                }
+                if (!"users_member_number_key".equals(constraint)) {
+                    throw e; // a different rule failed (e.g. email NOT NULL): not a retry case
                 }
                 // Otherwise the member number was taken: try another one.
             }
@@ -97,6 +106,18 @@ public class UserService {
                 memberNumberMaxAttempts, memberNumberMin, memberNumberMax);
         throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "MEMBER_NUMBER_UNAVAILABLE",
                 "Could not assign a member number");
+    }
+    // Postgres sends the constraint name as its own field, which is never translated.
+    // Hibernate's getConstraintName() searches the message text instead, which breaks if the server language changes.
+    private static String violatedConstraint(DataIntegrityViolationException e) {
+        Throwable cause = e;
+        while (cause != null) {
+            if (cause instanceof PSQLException psql && psql.getServerErrorMessage() != null) {
+                return psql.getServerErrorMessage().getConstraint();
+            }
+            cause = cause.getCause();
+        }
+        return null;
     }
 
     public User getById(UUID id) {
