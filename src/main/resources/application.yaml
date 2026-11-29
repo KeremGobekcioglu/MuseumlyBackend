@@ -18,6 +18,11 @@ jwt:
   secret: ${JWT_SECRET} # addes as environmetn variable through ide.
   ttl: 30d # 30 DAYS, not minutes.
 
+member-number:
+  min: 100
+  max: 9999
+  max-attempts: 10
+
 museumly:
   import:
     met:

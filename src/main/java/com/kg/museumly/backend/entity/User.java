@@ -25,9 +25,9 @@ import java.util.UUID;
  * reflection without calling your constructor, but it still requires some
  * constructor to exist. protected (not public) signals “this is for the framework,
  * not for you to call” while still satisfying that requirement.
- * The real constructor plus only getters, no setters — this makes the entity
- * effectively immutable after creation. You don’t have an “update user” use case yet,
- * so there’s nothing to set. If that changes later, you add setters for exactly the fields that need to change, not preemptively.
+ * The real constructor plus getters, no setters. The only thing that changes after creation is the Google profile
+ * (displayName, pictureUrl), and only through updateProfile(), which copies Google's values on each login, nulls included.
+ * memberNumber is the public, unique number shown to users; it's assigned once and never changes.
  */
 @Entity
 @Table(name = "users")
@@ -42,6 +42,27 @@ public class User {
     @Column(nullable = false)
     private String email;
 
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getPictureUrl() {
+        return pictureUrl;
+    }
+
+    public int getMemberNumber() {
+        return memberNumber;
+    }
+
+    @Column(name = "display_name")
+    private String displayName;
+
+    @Column(name = "picture_url")
+    private String pictureUrl;
+
+    @Column(name = "member_number", nullable = false, unique = true)
+    private int memberNumber;
+
     @Column(name = "created_at" , nullable = false)
     private Instant createdAt;
 
@@ -50,13 +71,20 @@ public class User {
 
     }
 
-    public User(UUID id, String googleSub, String email, Instant createdAt) {
+    public User(UUID id, String googleSub, String email, int memberNumber,
+                String displayName, String pictureUrl, Instant createdAt) {
         this.id = id;
         this.googleSub = googleSub;
         this.email = email;
+        this.memberNumber = memberNumber;
+        this.displayName = displayName;
+        this.pictureUrl = pictureUrl;
         this.createdAt = createdAt;
     }
-
+    public void updateProfile(String displayName, String pictureUrl) {
+        this.displayName = displayName;
+        this.pictureUrl = pictureUrl;
+    }
     public UUID getId() {
         return id;
     }
