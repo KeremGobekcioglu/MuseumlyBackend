@@ -24,8 +24,10 @@ public class AuthService {
         GoogleIdToken.Payload payload = googleTokenVerifier.verify(idToken);
         String googleSub = payload.getSubject();
         String email = payload.getEmail();
-
-        User user = userService.findOrCreateByGoogleSub(googleSub,email);
+        // Optional Google claims: null when the account doesn't share them.
+        String displayName = (String) payload.get("name");
+        String pictureUrl = (String) payload.get("picture");
+        User user = userService.findOrCreateByGoogleSub(googleSub, email, displayName, pictureUrl);
         return jwtService.issueToken(user.getId());
     }
 }

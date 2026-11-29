@@ -16,7 +16,10 @@ import java.util.UUID;
  * @param createdAt
  */
 public record UserDto(
-    UUID id,
-    String email,
-    Instant createdAt
+        UUID id,
+        String email,
+        int memberNumber,
+        String displayName,
+        String pictureUrl,
+        Instant createdAt
 ){}

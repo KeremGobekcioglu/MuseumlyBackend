@@ -23,6 +23,7 @@ public class UserController {
     public UserDto me(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = UUID.fromString(jwt.getSubject());
         User user = userService.getById(userId);
-        return new UserDto(user.getId(), user.getEmail(), user.getCreatedAt());
+        return new UserDto(user.getId(), user.getEmail(), user.getMemberNumber(),
+                user.getDisplayName(), user.getPictureUrl(), user.getCreatedAt());
     }
 }

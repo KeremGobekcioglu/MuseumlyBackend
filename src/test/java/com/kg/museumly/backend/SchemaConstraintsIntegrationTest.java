@@ -4,15 +4,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Tests: Flyway migrations applied on real Postgres and the DB-level constraints on artworks/users.
-// Extend: after adding a migration bump the expected count; for a new constraint add one insert + assertThatThrownBy.
+// Extend: new migrations need no test change; for a new constraint add one insert + assertThatThrownBy.
 // A failing statement poisons the Postgres transaction, so keep it as the LAST statement of its test.
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -22,15 +25,16 @@ class SchemaConstraintsIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    // Every .sql file in db/migration must be applied; a misnamed file (e.g. V8_foo.sql) is silently skipped by Flyway.
     @Test
-    void allFlywayMigrationsAppliedSuccessfully() {
+    void allFlywayMigrationsAppliedSuccessfully() throws IOException {
+        int filesOnClasspath = new PathMatchingResourcePatternResolver()
+                .getResources("classpath*:db/migration/*.sql").length;
         Integer applied = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class);
-        Integer failed = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE NOT success", Integer.class);
 
-        assertThat(applied).isEqualTo(6);   // V1..V4
-        assertThat(failed).isZero();
+        assertThat(filesOnClasspath).isPositive();
+        assertThat(applied).isEqualTo(filesOnClasspath);
     }
 
     @Test
@@ -64,10 +68,10 @@ class SchemaConstraintsIntegrationTest {
 
     @Test
     void users_googleSubMustBeUnique() {
-        jdbcTemplate.update("INSERT INTO users (google_sub, email) VALUES ('sub-x', 'a@example.com')");
+        jdbcTemplate.update("INSERT INTO users (google_sub, email, member_number) VALUES ('sub-x', 'a@example.com', 101)");
 
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "INSERT INTO users (google_sub, email) VALUES ('sub-x', 'b@example.com')"))
+                "INSERT INTO users (google_sub, email, member_number) VALUES ('sub-x', 'b@example.com', 102)"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

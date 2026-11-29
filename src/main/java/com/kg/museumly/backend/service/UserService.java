@@ -3,12 +3,17 @@ package com.kg.museumly.backend.service;
 import com.kg.museumly.backend.entity.User;
 import com.kg.museumly.backend.exception.ApiException;
 import com.kg.museumly.backend.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * @Service — same idea as @Entity/@Bean before: it tells Spring “manage this as a bean,”
@@ -35,11 +40,23 @@ import java.util.UUID;
 @Service
 public class UserService {
 
+    private static final Logger log = LoggerFactory.getLogger(UserService.class);
+
+
     private final UserRepository userRepository;
 
-    public UserService(UserRepository userRepository)
-    {
+    private final int memberNumberMin;
+    private final int memberNumberMax;
+    private final int memberNumberMaxAttempts;
+
+    public UserService(UserRepository userRepository,
+                       @Value("${member-number.min}") int memberNumberMin,
+                       @Value("${member-number.max}") int memberNumberMax,
+                       @Value("${member-number.max-attempts}") int memberNumberMaxAttempts) {
         this.userRepository = userRepository;
+        this.memberNumberMin = memberNumberMin;
+        this.memberNumberMax = memberNumberMax;
+        this.memberNumberMaxAttempts = memberNumberMaxAttempts;
     }
 
     /**
@@ -48,12 +65,38 @@ public class UserService {
      * and shapes it into a DTO right before returning the HTTP response. That’s the concrete meaning
      * of “controllers return DTOs, never entities” — the conversion happens at the controller boundary, not earlier.
      */
-    public User findOrCreateByGoogleSub(String googleSub, String email) {
-        return userRepository.findByGoogleSub(googleSub)
-                .orElseGet(() -> {
-                    User newUser = new User(UUID.randomUUID(), googleSub, email, Instant.now());
-                    return userRepository.save(newUser);
-                });
+    // Must not run inside an outer @Transactional: each save needs its own transaction,
+    // so a UNIQUE violation fails right here and the next attempt starts clean.
+    public User findOrCreateByGoogleSub(String googleSub, String email,String displayName, String pictureUrl) {
+        Optional<User> existingUser = userRepository.findByGoogleSub(googleSub);
+        if (existingUser.isPresent())
+        {
+            User user = existingUser.get();
+            user.updateProfile(displayName, pictureUrl);
+            return userRepository.save(user);
+        }
+        for(int attempt = 1; attempt<=memberNumberMaxAttempts; attempt++)
+        {
+            int memberNumber = ThreadLocalRandom.current().nextInt(memberNumberMin, memberNumberMax + 1);
+            User newUser = new User(UUID.randomUUID(), googleSub, email, memberNumber,
+                    displayName, pictureUrl, Instant.now());
+            try {
+                return userRepository.saveAndFlush(newUser);
+            }
+            catch (DataIntegrityViolationException e)
+            {
+                // Same person signed up at the same moment (google_sub taken): use that row.
+                Optional<User> createdMeanwhile = userRepository.findByGoogleSub(googleSub);
+                if (createdMeanwhile.isPresent()) {
+                    return createdMeanwhile.get();
+                }
+                // Otherwise the member number was taken: try another one.
+            }
+        }
+        log.error("No free member number after {} attempts in range {}-{}. Expand member-number range.",
+                memberNumberMaxAttempts, memberNumberMin, memberNumberMax);
+        throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "MEMBER_NUMBER_UNAVAILABLE",
+                "Could not assign a member number");
     }
 
     public User getById(UUID id) {

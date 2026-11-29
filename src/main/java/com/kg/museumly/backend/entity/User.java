@@ -42,6 +42,27 @@ public class User {
     @Column(nullable = false)
     private String email;
 
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getPictureUrl() {
+        return pictureUrl;
+    }
+
+    public int getMemberNumber() {
+        return memberNumber;
+    }
+
+    @Column(name = "display_name")
+    private String displayName;
+
+    @Column(name = "picture_url")
+    private String pictureUrl;
+
+    @Column(name = "member_number", nullable = false, unique = true)
+    private int memberNumber;
+
     @Column(name = "created_at" , nullable = false)
     private Instant createdAt;
 
@@ -50,13 +71,20 @@ public class User {
 
     }
 
-    public User(UUID id, String googleSub, String email, Instant createdAt) {
+    public User(UUID id, String googleSub, String email, int memberNumber,
+                String displayName, String pictureUrl, Instant createdAt) {
         this.id = id;
         this.googleSub = googleSub;
         this.email = email;
+        this.memberNumber = memberNumber;
+        this.displayName = displayName;
+        this.pictureUrl = pictureUrl;
         this.createdAt = createdAt;
     }
-
+    public void updateProfile(String displayName, String pictureUrl) {
+        this.displayName = displayName;
+        this.pictureUrl = pictureUrl;
+    }
     public UUID getId() {
         return id;
     }
