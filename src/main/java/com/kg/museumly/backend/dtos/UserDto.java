@@ -13,6 +13,9 @@ import java.util.UUID;
  * internal subject ID; it’s purely a server-side lookup key.
  * @param id
  * @param email
+ * @param memberNumber public, unique member number
+ * @param displayName  Google name; null if the account doesn't share it
+ * @param pictureUrl   Google profile photo URL; null if the account doesn't share it
  * @param createdAt
  */
 public record UserDto(
