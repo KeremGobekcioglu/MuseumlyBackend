@@ -68,10 +68,10 @@ class SchemaConstraintsIntegrationTest {
 
     @Test
     void users_googleSubMustBeUnique() {
-        jdbcTemplate.update("INSERT INTO users (google_sub, email, member_number) VALUES ('sub-x', 'a@example.com', 101)");
+        jdbcTemplate.update("INSERT INTO users (google_sub, email, member_number) VALUES ('sub-x', 'a@example.com', 1)");
 
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "INSERT INTO users (google_sub, email, member_number) VALUES ('sub-x', 'b@example.com', 102)"))
+                "INSERT INTO users (google_sub, email, member_number) VALUES ('sub-x', 'b@example.com', 2)"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

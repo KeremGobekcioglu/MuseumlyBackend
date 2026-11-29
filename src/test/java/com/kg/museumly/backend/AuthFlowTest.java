@@ -5,6 +5,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.kg.museumly.backend.security.google.GoogleTokenVerificationClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -34,6 +35,13 @@ public class AuthFlowTest {
     @MockitoBean
     private GoogleTokenVerificationClient googleClient;
 
+    // Read from config so the range check follows application.yaml.
+    @Value("${member-number.min}")
+    private int memberNumberMin;
+
+    @Value("${member-number.max}")
+    private int memberNumberMax;
+
     @Test
     void googleLogin_thenMe_returnsTheSameUser() throws Exception {
         String googleSub = UUID.randomUUID().toString();
@@ -59,6 +67,34 @@ public class AuthFlowTest {
     }
 
     @Test
+    void googleLogin_withNameAndPicture_meReturnsProfileAndMemberNumberInRange() throws Exception {
+        String googleSub = UUID.randomUUID().toString();
+        stubGoogleToken("google-token-p", googleSub, "profile@example.com", "Ada Lovelace", "https://pic/ada.jpg");
+
+        String me = meJson(login("google-token-p"));
+
+        assertThat((String) JsonPath.read(me, "$.displayName")).isEqualTo("Ada Lovelace");
+        assertThat((String) JsonPath.read(me, "$.pictureUrl")).isEqualTo("https://pic/ada.jpg");
+        assertThat((Integer) JsonPath.read(me, "$.memberNumber")).isBetween(memberNumberMin, memberNumberMax);
+    }
+
+    @Test
+    void secondLogin_withNewNameAndNoPicture_updatesProfileButKeepsIdAndMemberNumber() throws Exception {
+        String googleSub = UUID.randomUUID().toString();
+        stubGoogleToken("google-token-u1", googleSub, "update@example.com", "First Name", "https://pic/first.jpg");
+        stubGoogleToken("google-token-u2", googleSub, "update@example.com", "Second Name", null);
+
+        String first = meJson(login("google-token-u1"));
+        String second = meJson(login("google-token-u2"));
+
+        assertThat((String) JsonPath.read(second, "$.displayName")).isEqualTo("Second Name");
+        assertThat((String) JsonPath.read(second, "$.pictureUrl")).isNull();
+        assertThat((String) JsonPath.read(second, "$.id")).isEqualTo(JsonPath.read(first, "$.id"));
+        assertThat((Integer) JsonPath.read(second, "$.memberNumber"))
+                .isEqualTo(JsonPath.read(first, "$.memberNumber"));
+    }
+
+    @Test
     void googleLogin_withInvalidToken_returns401WithCode() throws Exception {
         when(googleClient.verify("bad-token")).thenReturn(null);
 
@@ -77,10 +113,18 @@ public class AuthFlowTest {
     }
 
     private void stubGoogleToken(String idToken, String googleSub, String email) throws Exception {
+        stubGoogleToken(idToken, googleSub, email, null, null);
+    }
+
+    // name and picture are optional Google claims: null leaves the claim out of the token.
+    private void stubGoogleToken(String idToken, String googleSub, String email,
+                                 String name, String picture) throws Exception {
         GoogleIdToken token = mock(GoogleIdToken.class);
         GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
         payload.setSubject(googleSub);
         payload.setEmail(email);
+        if (name != null) payload.set("name", name);
+        if (picture != null) payload.set("picture", picture);
         when(token.getPayload()).thenReturn(payload);
         when(googleClient.verify(idToken)).thenReturn(token);
     }
@@ -95,9 +139,13 @@ public class AuthFlowTest {
     }
 
     private String meId(String accessToken) throws Exception {
+        return JsonPath.read(meJson(accessToken), "$.id");
+    }
+
+    private String meJson(String accessToken) throws Exception {
         MvcResult result = mockMvc.perform(get("/me").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andReturn();
-        return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        return result.getResponse().getContentAsString();
     }
 }
