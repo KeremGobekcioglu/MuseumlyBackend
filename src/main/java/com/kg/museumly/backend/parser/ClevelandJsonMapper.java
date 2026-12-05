@@ -1,5 +1,6 @@
 package com.kg.museumly.backend.parser;
 
+import com.kg.museumly.backend.section.Section;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -9,22 +10,7 @@ import java.util.Set;
 // Maps one record of Cleveland's data.json to a row, or null if we don't import it.
 public final class ClevelandJsonMapper {
 
-    // Replaced by the server Section definitions in build step 2.
-    static final Set<String> DEPARTMENTS = Set.of(
-            "Egyptian and Ancient Near Eastern Art",
-            "Greek and Roman Art",
-            "Islamic Art",
-            "Medieval Art",
-            "European Painting and Sculpture",
-            "Modern European Painting and Sculpture",
-            "Chinese Art",
-            "Japanese Art",
-            "Korean Art",
-            "Indian and Southeast Asian Art",
-            "African Art",
-            "Oceania",
-            "Art of the Americas"
-    );
+    static final Set<String> DEPARTMENTS = Section.clevelandDepartmentNames();
 
     private ClevelandJsonMapper() {
     }
