@@ -16,15 +16,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 // One-off import of Cleveland's open-access data.json (a plain top-level array).
 @Component
 public class ClevelandJsonImportRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ClevelandJsonImportRunner.class);
+    private static final int BATCH_SIZE = 1000;
 
     private final boolean enabled;
     private final String jsonPath;
+    private final ClevelandArtworkWriter clevelandArtworkWriter;
     // Jackson 3 turns FAIL_ON_TRAILING_TOKENS on by default; we stream records, so the next one always "trails".
     private final JsonMapper jsonMapper = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -32,10 +36,12 @@ public class ClevelandJsonImportRunner implements ApplicationRunner {
 
     public ClevelandJsonImportRunner(
             @Value("${museumly.import.cleveland.enabled:false}") boolean enabled,
-            @Value("${museumly.import.cleveland.json-path:}") String jsonPath
+            @Value("${museumly.import.cleveland.json-path:}") String jsonPath,
+            ClevelandArtworkWriter clevelandArtworkWriter
     ) {
         this.enabled = enabled;
         this.jsonPath = jsonPath;
+        this.clevelandArtworkWriter = clevelandArtworkWriter;
     }
 
     @Override
@@ -52,6 +58,7 @@ public class ClevelandJsonImportRunner implements ApplicationRunner {
 
         int total = 0;
         int kept = 0;
+        List<ClevelandJsonRow> batch = new ArrayList<>();
         try (InputStream in = Files.newInputStream(json);
              JsonParser parser = jsonMapper.createParser(in)) {
 
@@ -69,7 +76,14 @@ public class ClevelandJsonImportRunner implements ApplicationRunner {
                     continue;
                 }
                 kept = kept + 1;
-                // piece 5: add row to the batch, write every 1,000
+                batch.add(row);
+                if (batch.size() == BATCH_SIZE) {
+                    clevelandArtworkWriter.upsertBatch(batch);
+                    batch.clear();
+                }
+            }
+            if (!batch.isEmpty()) {
+                clevelandArtworkWriter.upsertBatch(batch);
             }
         }
 
