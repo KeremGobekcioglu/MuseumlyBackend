@@ -21,16 +21,29 @@ Follows `cleveland-move-decisions.md` §4 and §6. Based on the local Wikidata c
 
 - **Decision:** the Wikidata queries are run once and saved as CSV files. An importer reads them, the same pattern as the Met CSV and Cleveland `data.json`.
 - **Why:** Wikidata changes daily. A frozen file gives the same order on every rebuild, and the server doesn't depend on Wikidata being up.
-- Files: `wikidata_met.csv`, `wikidata_cleveland.csv`. They stay out of git and out of the Docker build context. Regenerated only on purpose.
+- Files: `wikidata_met.csv` (`qid, met_object_id, sitelinks`), `wikidata_cleveland.csv` (`qid, accession_number, sitelinks`). UTF-8 without BOM, one row per key. They stay out of git and out of the Docker build context. Regenerated only on purpose.
+- **Produced by `tools/fame/build_fame_files.py`** (Python, standard library only), which is committed in the repo so the files can be rebuilt with one command. It also writes a report of what each cleaning rule (§4) dropped.
 - Queries store everything with sitelinks > 0 (raw). The ≥3 threshold is applied in code, so it can be tuned without re-querying.
 - **Caveat:** for departments outside the sections, the threshold is also an import filter (§7). There it can be raised freely, but lowering it needs a museum re-import, because works between the new and the old threshold were never imported. Inside sections it can move both ways. Keep the threshold in one constant shared by the importers and the builder.
 
-**Met** (keyed by Met object ID = our `source_id`; verify the property id before use, believed to be P3634 "The Met object ID"):
+**Met, query A** (P3634 = "The Met object ID", verified 2026-12-06):
 
 ```sparql
 SELECT ?item ?metId ?links WHERE {
   ?item wdt:P3634 ?metId ;
         wikibase:sitelinks ?links .
+  FILTER(?links > 0)
+}
+```
+
+**Met, query B** (Met inventory number = CSV "Object Number"):
+
+```sparql
+SELECT ?item ?inv ?links WHERE {
+  ?item p:P217 ?st ;
+        wikibase:sitelinks ?links .
+  ?st ps:P217 ?inv ;
+      pq:P195 wd:Q160236 .
   FILTER(?links > 0)
 }
 ```
@@ -51,7 +64,16 @@ SELECT ?item ?inv ?links WHERE {
 
 ## 4. Matching
 
-- **Met:** by Met object ID → `source_id`. *Why not the Met "Object Number":* it isn't unique (3,093 numbers are shared, e.g. `43.106.1` is both a blouse and *Melencolia I*).
+- **Met: both queries, merged, then cleaned (decided 2026-12-07).** The result is keyed by Met object ID = `source_id`.
+  - **A (P3634)** gives object IDs directly.
+  - **B (P217)** gives Object Numbers, turned into object IDs through the Met CSV. The Object Number isn't unique (3,093 numbers are shared, e.g. `43.106.1` is both a blouse and *Melencolia I*). When a number belongs to several objects, only the object whose CSV `Object Wikidata URL` is that QID is kept; otherwise the number is skipped.
+  - **Why both:** A alone missed 240 works in the section departments, 43 of them famous (*The Burghers of Calais*, the Boscoreale bedroom, Hokusai prints) plus *The Rhinoceros* outside. B alone misses works whose Wikidata inventory number is formatted differently from the CSV ("MET 31.3.166", "2006.272a" vs "2006.272a, b").
+  - **Cleaning rules:**
+    1. If the CSV `Object Wikidata URL` is filled, only that QID counts for the object, with its own sitelinks. (Fixes facsimiles matched to the original, part/whole mix-ups, a work matched to its artist.)
+    2. Items that are humans (P31 = Q5) are dropped. (Some editors put a work's Met object ID on the artist's item.)
+    3. Only numeric object IDs are accepted (one P3634 value held an Object Number).
+  - **Verified on a sample (2026-12-07, seed 20261207, 111 rows):** pairs found by both methods 30/30 correct; only-B 27/30; only-A 7/15; every WRONG case is covered by the rules above. Shared numbers skipped by B: 22, none with sitelinks ≥3. Union before cleaning: 526 objects with sitelinks ≥3 (360 in section departments, 166 outside).
+  - Remaining part/whole cases (a leaf of the *Hours of Étienne Chevalier*, the Boscoreale room whose item is the villa) are accepted: they are parts of genuinely famous wholes.
 - **Cleveland:** by `accession_number`, which is unique in `data.json` (68,832 distinct).
 - **New column `accession_number`**, filled by both importers (Met "Object Number", Cleveland `accession_number`). It's the Cleveland join key and is useful for display later.
 - **Rejected:** the plain `wdt:P195` + `wdt:P217` query. It pulls in other museums' inventory numbers attached to the same item (contamination; it added only 11 Met / 13 Cleveland real matches).
@@ -97,6 +119,7 @@ The 20/20 museum turns stay. Inside each department pile:
 4. Fixed-seed shuffle for equal points.
 
 - **Rejected: a "famous head" at the start of every section list** (famous works first regardless of museum, then turns). The featured section replaces it.
+- **Builder note:** the Met `Gallery Number` holds a few text values. `Watson Library` (28 rows) is the Met's library, not a gallery, so it doesn't earn the "on display" point. Other text values (`Petrie Ct. Café`, `in Great Hall`, `on Fifth Avenue`) are public spaces and count.
 
 ## 10. V9 columns (final)
 
@@ -108,7 +131,7 @@ The 20/20 museum turns stay. Inside each department pile:
 
 | # | Step |
 |---|---|
-| 3a-1 | Re-run the Met query with Met object ID (verify the property), save both fame files |
+| 3a-1 | `tools/fame/build_fame_files.py`: both Met queries + merge + cleaning rules, the Cleveland query, both fame files and a report |
 | 3a-2 | V9 migration (columns above) |
 | 3a-3 | Both importers: read the new fields + `accession_number`; import outside-department rows only if famous |
 | 3a-4 | Fame importer: `UPDATE artworks SET wikidata_id, sitelinks WHERE source = ? AND (source_id or accession_number) = ?`, run after the museum imports |
@@ -116,7 +139,9 @@ The 20/20 museum turns stay. Inside each department pile:
 
 On the server: deploy, re-run the museum imports, the Met crawler for the new rows, then the fame importer, then the builder.
 
-**Work split between the two chats (2026-12-06):** the Met chat writes V9 (all 7 columns, once, on `feature/clevelandToServer`), the Met half of 3a-3, a small shared fame-file reader both importers use, and 3a-4 for both museums. The Cleveland chat writes the Cleveland half of 3a-3, reusing that reader.
+**Work split between the two chats (2026-12-06, updated 2026-12-07):** the Met chat writes V9 (all 7 columns, once, on `feature/clevelandToServer`), the script (3a-1), the Met half of 3a-3, the shared fame-file reader both importers use, and 3a-4 for both museums. The Cleveland chat writes the Cleveland half of 3a-3, reusing that reader, and 3b.
+
+**Status (2026-12-07):** V9 and the Met importer's four new fields are done and checked locally (highlight 964, timeline 4,434, gallery filled 25,228; status and image data untouched). The Met CSV starts with a UTF-8 BOM, which the importer now skips.
 
 ## Later, not decided
 
