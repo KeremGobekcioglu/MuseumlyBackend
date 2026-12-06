@@ -26,7 +26,7 @@ member-number:
 museumly:
   import:
     met:
-      enabled: true # opt in with MUSEUMLY_IMPORT_MET_ENABLED=true for a one-off import
+      enabled: false # opt in with MUSEUMLY_IMPORT_MET_ENABLED=true for a one-off import
       csv-path: MetObjects.csv # relative to the working dir (project root); override with MUSEUMLY_IMPORT_MET_CSV_PATH
     cleveland:
       enabled: false # opt in with MUSEUMLY_IMPORT_CLEVELAND_ENABLED=true for a one-off import
