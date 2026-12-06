@@ -69,11 +69,22 @@ SELECT ?item ?inv ?links WHERE {
   - **B (P217)** gives Object Numbers, turned into object IDs through the Met CSV. The Object Number isn't unique (3,093 numbers are shared, e.g. `43.106.1` is both a blouse and *Melencolia I*). When a number belongs to several objects, only the object whose CSV `Object Wikidata URL` is that QID is kept; otherwise the number is skipped.
   - **Why both:** A alone missed 240 works in the section departments, 43 of them famous (*The Burghers of Calais*, the Boscoreale bedroom, Hokusai prints) plus *The Rhinoceros* outside. B alone misses works whose Wikidata inventory number is formatted differently from the CSV ("MET 31.3.166", "2006.272a" vs "2006.272a, b").
   - **Cleaning rules:**
-    1. If the CSV `Object Wikidata URL` is filled, only that QID counts for the object, with its own sitelinks. (Fixes facsimiles matched to the original, part/whole mix-ups, a work matched to its artist.)
+    1. If the CSV `Object Wikidata URL` is filled and that item (after following redirects) has sitelinks > 0, only that QID counts for the object. **If the CSV item has 0 sitelinks, the matched pairs are kept** ("rule 1 fallback", revised 2026-12-07): such items are usually Met-created duplicates of the famous item (*The Burghers of Calais*' CSV item has 0, the real item 31).
     2. Items that are humans (P31 = Q5) are dropped. (Some editors put a work's Met object ID on the artist's item.)
     3. Only numeric object IDs are accepted (one P3634 value held an Object Number).
+  - **Hand-checked overrides, applied last:** `tools/fame/overrides.csv` (`museum,key,qid,reason`, committed). An empty `qid` means "not famous"; a QID sets that item. Current rows (2026-12-07):
+
+    | Key | Work | Override | Why |
+        |---|---|---|---|
+    | met 544531 | Facsimile Painting of Geese | not famous | a 20th-century facsimile, not the Meidum original |
+    | met 337500 | Lady Lilith | not famous | the Met's is a drawing; the famous item is the painting |
+    | met 454662 | Folio from the "Blue Qur'an" | Q2997010 (20) | part of a famous whole |
+    | met 435773 | The Weeders | Q113946251 (3) | the CSV URL points at a different painting |
+
+    Every script run lists rule 1 fallbacks, remaining rule 1 drops and overrides with sitelinks ≥3 in `fame_report.md`. That list is what to review after a rerun.
   - **Verified on a sample (2026-12-07, seed 20261207, 111 rows):** pairs found by both methods 30/30 correct; only-B 27/30; only-A 7/15; every WRONG case is covered by the rules above. Shared numbers skipped by B: 22, none with sitelinks ≥3. Union before cleaning: 526 objects with sitelinks ≥3 (360 in section departments, 166 outside).
   - Remaining part/whole cases (a leaf of the *Hours of Étienne Chevalier*, the Boscoreale room whose item is the villa) are accepted: they are parts of genuinely famous wholes.
+  - **Final files (script run 2026-12-07 02:40), sitelinks ≥3:** Met 521 works / 447 distinct QIDs (section departments 357 / 335, other departments 164 / 112, of which Drawings and Prints 86 works / 35 QIDs); Cleveland 69 works / 57 QIDs (sections 30 / 27, other 39 / 30). 21 famous QIDs are in both museums (Dürer prints, one Hokusai). Expected `featured` size: about 480 works before the crawler's image check.
 - **Cleveland:** by `accession_number`, which is unique in `data.json` (68,832 distinct).
 - **New column `accession_number`**, filled by both importers (Met "Object Number", Cleveland `accession_number`). It's the Cleveland join key and is useful for display later.
 - **Rejected:** the plain `wdt:P195` + `wdt:P217` query. It pulls in other museums' inventory numbers attached to the same item (contamination; it added only 11 Met / 13 Cleveland real matches).
@@ -134,14 +145,14 @@ The 20/20 museum turns stay. Inside each department pile:
 | 3a-1 | `tools/fame/build_fame_files.py`: both Met queries + merge + cleaning rules, the Cleveland query, both fame files and a report |
 | 3a-2 | V9 migration (columns above) |
 | 3a-3 | Both importers: read the new fields + `accession_number`; import outside-department rows only if famous |
-| 3a-4 | Fame importer: `UPDATE artworks SET wikidata_id, sitelinks WHERE source = ? AND (source_id or accession_number) = ?`, run after the museum imports |
+| 3a-4 | Fame importer: per museum, in one transaction, first clear `wikidata_id` / `sitelinks`, then `UPDATE artworks SET wikidata_id, sitelinks WHERE source = ? AND (source_id or accession_number) = ?`. A full refresh, so a work that loses its fame in a newer file is cleared. Runs after the museum imports (`@Order`) |
 | 3b | Builder: section lists (pile order §9) + `featured` list (§6), with the winner rule (§5) |
 
 On the server: deploy, re-run the museum imports, the Met crawler for the new rows, then the fame importer, then the builder.
 
 **Work split between the two chats (2026-12-06, updated 2026-12-07):** the Met chat writes V9 (all 7 columns, once, on `feature/clevelandToServer`), the script (3a-1), the Met half of 3a-3, the shared fame-file reader both importers use, and 3a-4 for both museums. The Cleveland chat writes the Cleveland half of 3a-3, reusing that reader, and 3b.
 
-**Status (2026-12-07):** V9 and the Met importer's four new fields are done and checked locally (highlight 964, timeline 4,434, gallery filled 25,228; status and image data untouched). The Met CSV starts with a UTF-8 BOM, which the importer now skips.
+**Status (2026-12-07):** V9 and the Met importer's four new fields are done and checked locally (highlight 964, timeline 4,434, gallery filled 25,228; status and image data untouched). The Met CSV starts with a UTF-8 BOM, which the importer now skips. The script (3a-1) is done and both fame files are built. The shared `FameFile` reader and the Met famous-only filter (Met half of 3a-3) are written; local check pending (expect 164 outside-section Met rows). Next: 3a-4.
 
 ## Later, not decided
 
