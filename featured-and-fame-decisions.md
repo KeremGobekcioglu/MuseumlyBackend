@@ -23,6 +23,7 @@ Follows `cleveland-move-decisions.md` §4 and §6. Based on the local Wikidata c
 - **Why:** Wikidata changes daily. A frozen file gives the same order on every rebuild, and the server doesn't depend on Wikidata being up.
 - Files: `wikidata_met.csv`, `wikidata_cleveland.csv`. They stay out of git and out of the Docker build context. Regenerated only on purpose.
 - Queries store everything with sitelinks > 0 (raw). The ≥3 threshold is applied in code, so it can be tuned without re-querying.
+- **Caveat:** for departments outside the sections, the threshold is also an import filter (§7). There it can be raised freely, but lowering it needs a museum re-import, because works between the new and the old threshold were never imported. Inside sections it can move both ways. Keep the threshold in one constant shared by the importers and the builder.
 
 **Met** (keyed by Met object ID = our `source_id`; verify the property id before use, believed to be P3634 "The Met object ID"):
 
@@ -114,6 +115,8 @@ The 20/20 museum turns stay. Inside each department pile:
 | 3b | Builder: section lists (pile order §9) + `featured` list (§6), with the winner rule (§5) |
 
 On the server: deploy, re-run the museum imports, the Met crawler for the new rows, then the fame importer, then the builder.
+
+**Work split between the two chats (2026-12-06):** the Met chat writes V9 (all 7 columns, once, on `feature/clevelandToServer`), the Met half of 3a-3, a small shared fame-file reader both importers use, and 3a-4 for both museums. The Cleveland chat writes the Cleveland half of 3a-3, reusing that reader.
 
 ## Later, not decided
 
