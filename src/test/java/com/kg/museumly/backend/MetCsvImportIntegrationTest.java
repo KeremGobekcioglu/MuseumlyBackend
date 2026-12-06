@@ -27,7 +27,7 @@ class MetCsvImportIntegrationTest {
     private static final String HEADER =
             "Is Public Domain,Object ID,Department,Object Name,Title,Culture,Period,Artist Display Name,"
                     + "Artist Display Bio,Object Date,Object Begin Date,Object End Date,Medium,Dimensions,"
-                    + "Credit Line,Classification";
+                    + "Credit Line,Classification,Object Number,Is Highlight,Is Timeline Work,Gallery Number";
 
     @Autowired
     private MetArtworkWriter writer;
@@ -41,9 +41,9 @@ class MetCsvImportIntegrationTest {
     @Test
     void import_keepsOnlyPublicDomainRowsFromWantedDepartments() throws IOException {
         Path csv = csv(
-                "True,9000001,Egyptian Art,Statue,Cat,,,,,100 BC,-100,-100,Bronze,,,Bronzes",
-                "False,9000002,Egyptian Art,Statue,Not public,,,,,100 BC,-100,-100,,,,",
-                "True,9000003,The American Wing,Coin,Wrong department,,,,,1853,1853,1853,,,,");
+                "True,9000001,Egyptian Art,Statue,Cat,,,,,100 BC,-100,-100,Bronze,,,Bronzes,,,,",
+                "False,9000002,Egyptian Art,Statue,Not public,,,,,100 BC,-100,-100,,,,,,,,",
+                "True,9000003,The American Wing,Coin,Wrong department,,,,,1853,1853,1853,,,,,,,,");
 
         runImport(csv);
 
@@ -54,7 +54,7 @@ class MetCsvImportIntegrationTest {
 
     @Test
     void import_mapsColumns_blanksToNull_andNewRowsStartDiscovered() throws IOException {
-        Path csv = csv("True,9000010,Asian Art,Vase,  Blue vase  ,China,Ming,,,1500,1400,1600,Porcelain,,,");
+        Path csv = csv("True,9000010,Asian Art,Vase,  Blue vase  ,China,Ming,,,1500,1400,1600,Porcelain,,,,29.100.1,True,False,");
 
         runImport(csv);
 
@@ -64,12 +64,16 @@ class MetCsvImportIntegrationTest {
         assertThat(row.get("begin_year")).isEqualTo(1400);
         assertThat(row.get("end_year")).isEqualTo(1600);
         assertThat(row.get("credit_line")).isNull();                  // blank cell -> NULL
+        assertThat(row.get("accession_number")).isEqualTo("29.100.1");
+        assertThat(row.get("is_highlight")).isEqualTo(true);
+        assertThat(row.get("is_timeline_work")).isEqualTo(false);
+        assertThat(row.get("gallery")).isNull();
         assertThat(row.get("status")).isEqualTo("DISCOVERED");
     }
 
     @Test
     void import_treatsZeroZeroDatesAsUnknown() throws IOException {
-        Path csv = csv("True,9000020,Islamic Art,Tile,Undated tile,,,,,,0,0,,,,");
+        Path csv = csv("True,9000020,Islamic Art,Tile,Undated tile,,,,,,0,0,,,,,,,,");
 
         runImport(csv);
 
@@ -80,11 +84,11 @@ class MetCsvImportIntegrationTest {
 
     @Test
     void reimport_updatesCatalogueFields_withoutDuplicates_andKeepsEnrichmentState() throws IOException {
-        runImport(csv("True,9000030,Medieval Art,Cross,Old title,,,,,1200,1200,1200,,,,"));
+        runImport(csv("True,9000030,Medieval Art,Cross,Old title,,,,,1200,1200,1200,,,,,,,,"));
         jdbcTemplate.update("UPDATE artworks SET status = 'ACCEPTED', image_url = 'https://img/x.jpg' "
                 + "WHERE source = 'met' AND source_id = '9000030'");
 
-        runImport(csv("True,9000030,Medieval Art,Cross,New title,,,,,1200,1200,1200,,,,"));
+        runImport(csv("True,9000030,Medieval Art,Cross,New title,,,,,1200,1200,1200,,,,,,,,"));
 
         assertThat(count("9000030")).isEqualTo(1);
         Map<String, Object> row = row("9000030");
@@ -95,7 +99,7 @@ class MetCsvImportIntegrationTest {
 
     @Test
     void import_disabled_doesNothing() throws IOException {
-        Path csv = csv("True,9000040,Greek and Roman Art,Vase,Skipped,,,,,,,,,,,");
+        Path csv = csv("True,9000040,Greek and Roman Art,Vase,Skipped,,,,,,,,,,,,,,,");
 
         new MetCsvImportRunner(false, csv.toString(), writer).run(null);
 

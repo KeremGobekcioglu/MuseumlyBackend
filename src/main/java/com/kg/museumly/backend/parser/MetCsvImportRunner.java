@@ -11,6 +11,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -62,7 +63,7 @@ public class MetCsvImportRunner implements ApplicationRunner {
         int total = 0;
         int kept = 0;
         List<MetCsvRow> batch = new ArrayList<>();
-        try (Reader reader = Files.newBufferedReader(csv, StandardCharsets.UTF_8);
+        try (BufferedReader reader = openSkippingBom(csv);
              CSVParser parser = format.parse(reader)) {
 
             for (CSVRecord record : parser) {
@@ -95,5 +96,22 @@ public class MetCsvImportRunner implements ApplicationRunner {
         }
 
         log.info("Met CSV import: {} rows read, {} upserted", total, kept);
+    }
+
+    // The Met CSV starts with a UTF-8 BOM. Commons CSV would read it as part
+    // of the first header name ("\uFEFFObject Number"), so skip it if present.
+    private static BufferedReader openSkippingBom(Path csv) throws IOException {
+        BufferedReader reader = Files.newBufferedReader(csv, StandardCharsets.UTF_8);
+        try {
+            reader.mark(1);
+            int first = reader.read();
+            if (first != '\uFEFF') {
+                reader.reset();
+            }
+            return reader;
+        } catch (IOException e) {
+            reader.close();
+            throw e;
+        }
     }
 }
