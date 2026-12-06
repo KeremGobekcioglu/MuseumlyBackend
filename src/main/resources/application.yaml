@@ -24,6 +24,8 @@ member-number:
   max-attempts: 10
 
 museumly:
+  fame:
+    met-path: tools/fame/out/wikidata_met.csv # relative to the project root
   import:
     met:
       enabled: false # opt in with MUSEUMLY_IMPORT_MET_ENABLED=true for a one-off import
