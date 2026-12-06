@@ -1,5 +1,7 @@
 package com.kg.museumly.backend.parser;
 
+import com.kg.museumly.backend.fame.FameEntry;
+import com.kg.museumly.backend.fame.FameFile;
 import com.kg.museumly.backend.met.MetDepartment;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -17,9 +19,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 
 @Component
@@ -33,14 +33,18 @@ public class MetCsvImportRunner implements ApplicationRunner {
     private final String csvPath;
     private final MetArtworkWriter metArtworkWriter;
     private static final int BATCH_SIZE = 1000;
+
+    private final String famePath;
     public MetCsvImportRunner(
             @Value("${museumly.import.met.enabled:false}") boolean enabled,
             @Value("${museumly.import.met.csv-path:}") String csvPath,
-            MetArtworkWriter metArtworkWriter
+            MetArtworkWriter metArtworkWriter,
+            @Value("${museumly.fame.met-path:}") String famePath
     ) {
         this.enabled = enabled;
         this.csvPath = csvPath;
         this.metArtworkWriter = metArtworkWriter;
+        this.famePath = famePath;
     }
 
     @Override
@@ -54,7 +58,8 @@ public class MetCsvImportRunner implements ApplicationRunner {
             log.warn("Met CSV import enabled but file not readable at {}, skipping import", csv.toAbsolutePath());
             return;
         }
-
+        Map<String, FameEntry> fame = loadFame();
+        int famousOutside = 0;
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setHeader()
                 .setSkipHeaderRecord(true)
@@ -76,7 +81,13 @@ public class MetCsvImportRunner implements ApplicationRunner {
 
                 String department = record.get("Department");
                 if (!DEPARTMENTS.contains(department)) {
-                    continue;
+                    // Outside every section: only famous works are imported,
+                    // and they appear only in `featured` (featured-and-fame-decisions §7).
+                    String objectId = record.get("Object ID").strip();
+                    if (!FameFile.isFamous(fame.get(objectId))) {
+                        continue;
+                    }
+                    famousOutside = famousOutside + 1;
                 }
 
                 kept = kept + 1;
@@ -95,7 +106,27 @@ public class MetCsvImportRunner implements ApplicationRunner {
             }
         }
 
-        log.info("Met CSV import: {} rows read, {} upserted", total, kept);
+        log.info("Met CSV import: {} rows read, {} upserted ({} famous from outside the sections)",
+                total, kept, famousOutside);
+    }
+
+    // Without a fame file the import still works, but no outside-section works
+    // are imported. That is a warning, not an error.
+    private Map<String, FameEntry> loadFame() throws IOException
+    {
+        if (famePath.isBlank()) {
+            log.warn("museumly.fame.met-path not set: importing section departments only");
+            return new HashMap<>();
+        }
+        Path path = Path.of(famePath);
+        if (!Files.isReadable(path)) {
+            log.warn("Met fame file not readable at {}: importing section departments only",
+                    path.toAbsolutePath());
+            return new HashMap<>();
+        }
+        Map<String, FameEntry> fame = FameFile.read(path, "met_object_id");
+        log.info("Met fame file: {} entries", fame.size());
+        return fame;
     }
 
     // The Met CSV starts with a UTF-8 BOM. Commons CSV would read it as part
