@@ -47,15 +47,27 @@ public class FameImportRunner implements ApplicationRunner {
         if(met != null)
         {
             Map<String, FameEntry> entries = FameFile.read(met, "met_object_id");
-            int updated = fameWriter.replaceMet(entries);
-            log.info("Met fame import: {} entries in file, {} rows updated", entries.size(), updated);
+            if (entries.isEmpty()) {
+                // A half-written file must not wipe the fame columns.
+                log.warn("Met fame file {} has no entries, leaving fame columns as they are", met);
+            }
+            else {
+                int updated = fameWriter.replaceMet(entries);
+                log.info("Met fame import: {} entries in file, {} rows updated", entries.size(), updated);
+            }
         }
         Path cleveland = readablePath(clevelandPath, "Cleveland");
         if(cleveland != null)
         {
             Map<String, FameEntry> entries = FameFile.read(cleveland, "accession_number");
-            int updated = fameWriter.replaceCleveland(entries);
-            log.info("Cleveland fame import: {} entries in file, {} rows updated", entries.size(), updated);
+            if (entries.isEmpty()) {
+                // A half-written file must not wipe the fame columns.
+                log.warn("Cleveland fame file {} has no entries, leaving fame columns as they are", cleveland);
+            }
+            else {
+                int updated = fameWriter.replaceCleveland(entries);
+                log.info("Cleveland fame import: {} entries in file, {} rows updated", entries.size(), updated);
+            }
         }
     }
 

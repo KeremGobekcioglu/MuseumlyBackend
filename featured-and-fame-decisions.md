@@ -75,7 +75,7 @@ SELECT ?item ?inv ?links WHERE {
   - **Hand-checked overrides, applied last:** `tools/fame/overrides.csv` (`museum,key,qid,reason`, committed). An empty `qid` means "not famous"; a QID sets that item. Current rows (2026-12-07):
 
     | Key | Work | Override | Why |
-        |---|---|---|---|
+    |---|---|---|---|
     | met 544531 | Facsimile Painting of Geese | not famous | a 20th-century facsimile, not the Meidum original |
     | met 337500 | Lady Lilith | not famous | the Met's is a drawing; the famous item is the painting |
     | met 454662 | Folio from the "Blue Qur'an" | Q2997010 (20) | part of a famous whole |
@@ -152,7 +152,11 @@ On the server: deploy, re-run the museum imports, the Met crawler for the new ro
 
 **Work split between the two chats (2026-12-06, updated 2026-12-07):** the Met chat writes V9 (all 7 columns, once, on `feature/clevelandToServer`), the script (3a-1), the Met half of 3a-3, the shared fame-file reader both importers use, and 3a-4 for both museums. The Cleveland chat writes the Cleveland half of 3a-3, reusing that reader, and 3b.
 
-**Status (2026-12-07):** V9 and the Met importer's four new fields are done and checked locally (highlight 964, timeline 4,434, gallery filled 25,228; status and image data untouched). The Met CSV starts with a UTF-8 BOM, which the importer now skips. The script (3a-1) is done and both fame files are built. The shared `FameFile` reader and the Met famous-only filter (Met half of 3a-3) are written; local check pending (expect 164 outside-section Met rows). Next: 3a-4.
+**Status (2026-12-07):** V9 and the Met importer's four new fields are done and checked locally (highlight 964, timeline 4,434, gallery filled 25,228; status and image data untouched). The Met CSV starts with a UTF-8 BOM, which the importer now skips. The script (3a-1) is done and both fame files are built.
+
+**Status (2026-12-08): the Met side is done and checked locally.** Met import with the fame file: 149,621 rows (149,457 section + 164 famous outside, per department exactly as the fame report). Fame import (3a-4): 2,065 Met rows updated, 521 with sitelinks ≥3, 447 distinct QIDs; *Burghers of Calais* = Q978987 (31), facsimile geese empty, *Blue Qur'an* = Q2997010 (20); a second run changed nothing (row checksum identical). The two PCs have different Met CSV versions, so row totals differ between them; build the fame file and run the import with the same CSV (on the server too). Left: the Cleveland half of 3a-3 (`accession_number`, `gallery`, `exhibition_count`, famous-only outside import, `@Order(2)`), then `museumly.fame.cleveland-path` and a fame re-run; then 3b.
+
+- **Known behaviour:** a work outside the sections that later drops below the threshold keeps its row (rows are never deleted); it simply appears in no list. The fame importer skips a museum whose fame file has no entries, so an empty file can't wipe the fame columns.
 
 ## Later, not decided
 
