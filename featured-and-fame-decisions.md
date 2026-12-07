@@ -86,7 +86,7 @@ SELECT ?item ?inv ?links WHERE {
   - Remaining part/whole cases (a leaf of the *Hours of Étienne Chevalier*, the Boscoreale room whose item is the villa) are accepted: they are parts of genuinely famous wholes.
   - **Final files (script run 2026-12-07 02:40), sitelinks ≥3:** Met 521 works / 447 distinct QIDs (section departments 357 / 335, other departments 164 / 112, of which Drawings and Prints 86 works / 35 QIDs); Cleveland 69 works / 57 QIDs (sections 30 / 27, other 39 / 30). 21 famous QIDs are in both museums (Dürer prints, one Hokusai). Expected `featured` size: about 480 works before the crawler's image check.
 - **Cleveland:** by `accession_number`, which is unique in `data.json` (68,832 distinct).
-- **New column `accession_number`**, filled by both importers (Met "Object Number", Cleveland `accession_number`). It's the Cleveland join key and is useful for display later.
+- **New column `accession_number`**, filled by both importers (Met "Object Number", Cleveland `accession_number`). It's the Cleveland join key and is useful for display later. **V10** indexes `(source, accession_number)` (not unique: Met numbers repeat), so the Cleveland fame match doesn't scan the whole table.
 - **Rejected:** the plain `wdt:P195` + `wdt:P217` query. It pulls in other museums' inventory numbers attached to the same item (contamination; it added only 11 Met / 13 Cleveland real matches).
 
 ## 5. One Wikidata item = one work, across museums
@@ -146,6 +146,7 @@ The 20/20 museum turns stay. Inside each department pile:
 | 3a-2 | V9 migration (columns above) |
 | 3a-3 | Both importers: read the new fields + `accession_number`; import outside-department rows only if famous |
 | 3a-4 | Fame importer: per museum, in one transaction, first clear `wikidata_id` / `sitelinks`, then `UPDATE artworks SET wikidata_id, sitelinks WHERE source = ? AND (source_id or accession_number) = ?`. A full refresh, so a work that loses its fame in a newer file is cleared. Runs after the museum imports (`@Order`) |
+| 3a-5 | V10: index on `(source, accession_number)` |
 | 3b | Builder: section lists (pile order §9) + `featured` list (§6), with the winner rule (§5) |
 
 On the server: deploy, re-run the museum imports, the Met crawler for the new rows, then the fame importer, then the builder.
@@ -154,7 +155,9 @@ On the server: deploy, re-run the museum imports, the Met crawler for the new ro
 
 **Status (2026-12-07):** V9 and the Met importer's four new fields are done and checked locally (highlight 964, timeline 4,434, gallery filled 25,228; status and image data untouched). The Met CSV starts with a UTF-8 BOM, which the importer now skips. The script (3a-1) is done and both fame files are built.
 
-**Status (2026-12-08): the Met side is done and checked locally.** Met import with the fame file: 149,621 rows (149,457 section + 164 famous outside, per department exactly as the fame report). Fame import (3a-4): 2,065 Met rows updated, 521 with sitelinks ≥3, 447 distinct QIDs; *Burghers of Calais* = Q978987 (31), facsimile geese empty, *Blue Qur'an* = Q2997010 (20); a second run changed nothing (row checksum identical). The two PCs have different Met CSV versions, so row totals differ between them; build the fame file and run the import with the same CSV (on the server too). Left: the Cleveland half of 3a-3 (`accession_number`, `gallery`, `exhibition_count`, famous-only outside import, `@Order(2)`), then `museumly.fame.cleveland-path` and a fame re-run; then 3b.
+**Status (2026-12-08): the Met side is done and checked locally.** Met import with the fame file: 149,621 rows (149,457 section + 164 famous outside, per department exactly as the fame report). Fame import (3a-4): 2,065 Met rows updated, 521 with sitelinks ≥3, 447 distinct QIDs; *Burghers of Calais* = Q978987 (31), facsimile geese empty, *Blue Qur'an* = Q2997010 (20); a second run changed nothing (row checksum identical). The two PCs have different Met CSV versions, so row totals differ between them; build the fame file and run the import with the same CSV (on the server too).
+
+**Status (2026-12-08): the Cleveland side is done and checked locally, so all of 3a is done.** Cleveland import: 19,105 rows (19,066 section + 39 famous outside, exactly the fame report's 39). Fame import: 364 Cleveland rows updated (of 654 entries; the rest were never imported), 69 with sitelinks ≥3. Gallery filled 5,155 (checked row by row against today's `data.json`), exhibition_count ≥3 = 3,043. V10 index added. Next: 3b.
 
 - **Known behaviour:** a work outside the sections that later drops below the threshold keeps its row (rows are never deleted); it simply appears in no list. The fame importer skips a museum whose fame file has no entries, so an empty file can't wipe the fame columns.
 
