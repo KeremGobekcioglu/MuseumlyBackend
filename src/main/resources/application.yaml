@@ -26,6 +26,7 @@ member-number:
 museumly:
   fame:
     met-path: tools/fame/out/wikidata_met.csv # relative to the project root
+    cleveland-path: tools/fame/out/wikidata_cleveland.csv
   import:
     met:
       enabled: false # opt in with MUSEUMLY_IMPORT_MET_ENABLED=true for a one-off import
@@ -33,6 +34,8 @@ museumly:
     cleveland:
       enabled: false # opt in with MUSEUMLY_IMPORT_CLEVELAND_ENABLED=true for a one-off import
       json-path: cleveland/data.json # relative to the working dir (project root); override with MUSEUMLY_IMPORT_CLEVELAND_JSON_PATH
+    fame:
+      enabled: false
   crawler:
     met:
       enabled: false
