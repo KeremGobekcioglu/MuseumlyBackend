@@ -1,10 +1,13 @@
 package com.kg.museumly.backend.parser;
 
+import com.kg.museumly.backend.fame.FameEntry;
+import com.kg.museumly.backend.fame.FameFile;
 import com.kg.museumly.backend.section.Section;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 // Maps one record of Cleveland's data.json to a row, or null if we don't import it.
@@ -15,14 +18,21 @@ public final class ClevelandJsonMapper {
     private ClevelandJsonMapper() {
     }
 
+    // Without a fame file: section departments only.
     public static ClevelandJsonRow toRow(JsonNode rec) {
+        return toRow(rec, Map.of());
+    }
+
+    // fame: accession number -> entry. Outside the sections, only famous works
+    // are kept (featured-and-fame-decisions §7).
+    public static ClevelandJsonRow toRow(JsonNode rec, Map<String, FameEntry> fame) {
         if (!"CC0".equals(text(rec.path("share_license_status")))) {
             return null;
         }
 
         String department = text(rec.path("department"));
-        // Set.of(...).contains(null) throws, so check null first.
-        if (department == null || !DEPARTMENTS.contains(department)) {
+        String accession = text(rec.path("accession_number"));
+        if (!inSection(department) && !isFamous(accession, fame)) {
             return null;
         }
 
@@ -74,8 +84,33 @@ public final class ClevelandJsonMapper {
                 width,
                 height,
                 text(rec.path("description")),
-                text(rec.path("did_you_know"))
+                text(rec.path("did_you_know")),
+                accession,
+                text(rec.path("current_location")),
+                exhibitionCount(rec.path("exhibitions"))
         );
+    }
+
+    // exhibitions = {"current": [...], "legacy": [...]}; a missing list counts as 0.
+    private static int exhibitionCount(JsonNode exhibitions) {
+        return arraySize(exhibitions.path("current")) + arraySize(exhibitions.path("legacy"));
+    }
+
+    private static int arraySize(JsonNode node) {
+        if (!node.isArray()) {
+            return 0;
+        }
+        return node.size();
+    }
+
+    // Set.of(...).contains(null) throws, so check null first.
+    static boolean inSection(String department) {
+        return department != null && DEPARTMENTS.contains(department);
+    }
+
+    // Map.of().get(null) throws too.
+    private static boolean isFamous(String accession, Map<String, FameEntry> fame) {
+        return accession != null && FameFile.isFamous(fame.get(accession));
     }
 
     record Artist(String name, String bio) {

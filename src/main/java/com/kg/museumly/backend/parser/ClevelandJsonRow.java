@@ -21,6 +21,9 @@ public record ClevelandJsonRow(
         Integer imageWidth,
         Integer imageHeight,
         String description,
-        String didYouKnow
+        String didYouKnow,
+        String accessionNumber,
+        String gallery,
+        int exhibitionCount
 ) {
 }

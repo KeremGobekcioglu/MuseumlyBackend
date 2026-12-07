@@ -8,6 +8,7 @@ import java.sql.Types;
 import java.util.List;
 
 // Upserts Cleveland rows as ACCEPTED: the dump already has image URLs and sizes, so no worker.
+// Never add wikidata_id / sitelinks to the SET list: the fame importer owns them.
 @Component
 public class ClevelandArtworkWriter {
 
@@ -17,13 +18,15 @@ public class ClevelandArtworkWriter {
                 artist_display_name, artist_display_bio, object_date, period,
                 begin_year, end_year, classification, medium, dimensions,
                 credit_line, culture, image_small_url, image_url,
-                image_width, image_height, description, did_you_know, status
+                image_width, image_height, description, did_you_know,
+                accession_number, gallery, exhibition_count, status
             ) VALUES (
                 'cleveland',
                 ?, ?, ?, ?, ?,
                 ?, ?, ?, ?, ?,
                 ?, ?, ?, ?, ?,
                 ?, ?, ?, ?, ?,
+                ?, ?, ?,
                 'ACCEPTED'
             )
             ON CONFLICT (source, source_id) DO UPDATE SET
@@ -46,7 +49,10 @@ public class ClevelandArtworkWriter {
                 image_height        = EXCLUDED.image_height,
                 description         = EXCLUDED.description,
                 did_you_know        = EXCLUDED.did_you_know,
-                status              = EXCLUDED.status,
+                accession_number    = EXCLUDED.accession_number,
+                gallery            = EXCLUDED.gallery,
+                exhibition_count    = EXCLUDED.exhibition_count,
+                status             = EXCLUDED.status,
                 updated_at          = now()
             """;
 
@@ -79,6 +85,9 @@ public class ClevelandArtworkWriter {
                     ps.setObject(18, row.imageHeight(), Types.INTEGER);
                     ps.setString(19, row.description());
                     ps.setString(20, row.didYouKnow());
+                    ps.setString(21, row.accessionNumber());
+                    ps.setString(22, row.gallery());
+                    ps.setInt(23, row.exhibitionCount());
                 });
     }
 }
