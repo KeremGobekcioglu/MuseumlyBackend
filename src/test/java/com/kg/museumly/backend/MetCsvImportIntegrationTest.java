@@ -106,6 +106,49 @@ class MetCsvImportIntegrationTest {
         assertThat(count("9000040")).isZero();
     }
 
+    @Test
+    void import_outsideSections_keepsOnlyFamousPublicDomainWorks() throws IOException {
+        Path csv = csv(
+                "True,9000050,The American Wing,Painting,Famous,,,,,,,,,,,,,,,",
+                "True,9000051,The American Wing,Painting,Below threshold,,,,,,,,,,,,,,,",
+                "False,9000052,The American Wing,Painting,Famous but not public,,,,,,,,,,,,,,,",
+                "True,9000053,The American Wing,Painting,Not in fame file,,,,,,,,,,,,,,,");
+        Path fame = tempDir.resolve("fame.csv");
+        Files.writeString(fame, "qid,met_object_id,sitelinks\nQ1,9000050,3\nQ2,9000051,2\nQ3,9000052,50\n");
+
+        new MetCsvImportRunner(true, csv.toString(), writer, fame.toString()).run(null);
+
+        assertThat(count("9000050")).isEqualTo(1);
+        assertThat(count("9000051")).isZero();
+        assertThat(count("9000052")).isZero();
+        assertThat(count("9000053")).isZero();
+    }
+
+    @Test
+    void reimport_keepsFameColumns() throws IOException {
+        Path csv = csv("True,9000060,Asian Art,Vase,Vase,,,,,,,,,,,,,,,");
+        runImport(csv);
+        jdbcTemplate.update("UPDATE artworks SET wikidata_id = 'Q1', sitelinks = 5 "
+                + "WHERE source = 'met' AND source_id = '9000060'");
+
+        runImport(csv);
+
+        Map<String, Object> row = row("9000060");
+        assertThat(row.get("wikidata_id")).isEqualTo("Q1");
+        assertThat(row.get("sitelinks")).isEqualTo(5);
+    }
+
+    // The real Met CSV starts with a BOM, which would corrupt the first header name.
+    @Test
+    void import_readsFileStartingWithBom() throws IOException {
+        Path csv = csv("True,9000070,Asian Art,Vase,With BOM,,,,,,,,,,,,,,,");
+        Files.writeString(csv, "\uFEFF" + Files.readString(csv));
+
+        runImport(csv);
+
+        assertThat(count("9000070")).isEqualTo(1);
+    }
+
     private void runImport(Path csv) throws IOException {
         new MetCsvImportRunner(true, csv.toString(), writer, "").run(null);
     }
