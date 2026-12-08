@@ -15,6 +15,10 @@ public record MetCsvRow(
         String dimensions,
         String creditLine,
         String culture,
-        String period
+        String period,
+        String accessionNumber,
+        Boolean isHighlight,
+        Boolean isTimelineWork,
+        String gallery
 ) {
 }

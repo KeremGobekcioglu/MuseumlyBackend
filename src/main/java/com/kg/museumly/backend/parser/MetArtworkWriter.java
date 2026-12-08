@@ -10,13 +10,16 @@ import java.util.List;
 @Component
 public class MetArtworkWriter {
 
+    // Catalogue columns only. Never add status, attempts, image columns,
+    // wikidata_id or sitelinks here: re-running the import would wipe them.
     private static final String UPSERT_SQL = """
             INSERT INTO artworks (
                 source, source_id, department, title, object_name,
                 artist_display_name, artist_display_bio, object_date,
                 begin_year, end_year, classification, medium, dimensions,
-                credit_line, culture, period
-            ) VALUES ('met', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                credit_line, culture, period,
+                accession_number, is_highlight, is_timeline_work, gallery
+            ) VALUES ('met', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (source, source_id) DO UPDATE SET
                 department          = EXCLUDED.department,
                 title               = EXCLUDED.title,
@@ -32,6 +35,10 @@ public class MetArtworkWriter {
                 credit_line         = EXCLUDED.credit_line,
                 culture             = EXCLUDED.culture,
                 period              = EXCLUDED.period,
+                accession_number    = EXCLUDED.accession_number,
+                is_highlight        = EXCLUDED.is_highlight,
+                is_timeline_work    = EXCLUDED.is_timeline_work,
+                gallery             = EXCLUDED.gallery,
                 updated_at          = now()
             """;
 
@@ -60,6 +67,10 @@ public class MetArtworkWriter {
                     ps.setString(13, row.creditLine());
                     ps.setString(14, row.culture());
                     ps.setString(15, row.period());
+                    ps.setString(16, row.accessionNumber());
+                    ps.setObject(17, row.isHighlight(), Types.BOOLEAN);
+                    ps.setObject(18, row.isTimelineWork(), Types.BOOLEAN);
+                    ps.setString(19, row.gallery());
                 });
     }
 }

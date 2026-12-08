@@ -33,7 +33,11 @@ public final class MetCsvMapper {
                 clean(record.get("Dimensions")),
                 clean(record.get("Credit Line")),
                 clean(record.get("Culture")),
-                clean(record.get("Period"))
+                clean(record.get("Period")),
+                clean(record.get("Object Number")),
+                parseFlag(record.get("Is Highlight")),
+                parseFlag(record.get("Is Timeline Work")),
+                clean(record.get("Gallery Number"))
         );
     }
 
@@ -46,6 +50,22 @@ public final class MetCsvMapper {
             return null;
         }
         return stripped;
+    }
+
+    // These columns only hold "True" / "False" (checked over the whole CSV,
+    // 2026-12-06). Anything else becomes null instead of a guess.
+    private static Boolean parseFlag(String value) {
+        String cleaned = clean(value);
+        if (cleaned == null) {
+            return null;
+        }
+        if (cleaned.equals("True")) {
+            return Boolean.TRUE;
+        }
+        if (cleaned.equals("False")) {
+            return Boolean.FALSE;
+        }
+        return null;
     }
 
     private static Integer parseYear(String value) {
