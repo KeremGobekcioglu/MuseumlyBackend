@@ -47,7 +47,7 @@ public class PlacementBuilder {
         {
             rows += buildSectionList(section.getId(), section, reader.readSection(section), winners);
             lists++;
-            for( Era era : Era.values())
+            for( Era era : section.eras())
             {
                 String listKey = section.getId() + "@" + era.getId();
                 rows += buildSectionList(listKey, section, reader.readSectionEra(section, era), winners);
