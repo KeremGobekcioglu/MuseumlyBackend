@@ -41,7 +41,9 @@ museumly:
       enabled: false
       target-per-department: 2
       pacing-ms: 1500
-
+  build:
+    placements:
+      enabled: false
 logging:
   pattern:
     level: "%5p [user=%X{userId:-anonymous}]"
