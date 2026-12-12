@@ -2,10 +2,7 @@ package com.kg.museumly.backend.section;
 
 import com.kg.museumly.backend.met.MetDepartment;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 // Copy of the app's sections, with the departments each museum contributes and the era range
 // (the app's Era.erasFor). Department list order is the turn order inside a museum.
@@ -76,5 +73,14 @@ public enum Section {
             result.addAll(section.clevelandDepartments);
         }
         return Set.copyOf(result);
+    }
+    // The section with this id ("asia"), or empty for an unknown one.
+    public static Optional<Section> fromId(String id) {
+        for (Section section : values()) {
+            if (section.id.equals(id)) {
+                return Optional.of(section);
+            }
+        }
+        return Optional.empty();
     }
 }

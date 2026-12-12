@@ -3,6 +3,7 @@ package com.kg.museumly.backend.section;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,5 +37,19 @@ class SectionTest {
             pairs = pairs + section.eras().size();
         }
         assertEquals(60, pairs);
+    }
+
+    // Also catches two sections sharing an id: the second would find the first.
+    @Test
+    void fromIdFindsEverySectionByItsOwnId() {
+        for (Section section : Section.values()) {
+            assertEquals(Optional.of(section), Section.fromId(section.getId()));
+        }
+    }
+
+    @Test
+    void fromIdIsEmptyForUnknownOrWrongCase() {
+        assertTrue(Section.fromId("featured").isEmpty());
+        assertTrue(Section.fromId("ASIA").isEmpty());
     }
 }

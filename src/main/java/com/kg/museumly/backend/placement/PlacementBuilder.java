@@ -19,7 +19,7 @@ public class PlacementBuilder {
 
     private static final Logger log = LoggerFactory.getLogger(PlacementBuilder.class);
 
-    static final String FEATURED_KEY = "featured";
+
     static final long SEED = 20261210L;
     static final int BLOCK_SIZE = 20;    // works per museum turn
     private static final String INSERT_SQL =
@@ -45,17 +45,17 @@ public class PlacementBuilder {
         int lists = 0, rows = 0;
         for(Section section : Section.values())
         {
-            rows += buildSectionList(section.getId(), section, reader.readSection(section), winners);
+            rows += buildSectionList(ListKeys.section(section), section, reader.readSection(section), winners);
             lists++;
             for( Era era : section.eras())
             {
-                String listKey = section.getId() + "@" + era.getId();
+                String listKey = ListKeys.sectionEra(section, era);
                 rows += buildSectionList(listKey, section, reader.readSectionEra(section, era), winners);
                 lists++;
             }
         }
         List<Long> featured = featuredOrder(famous, winners);
-        write(FEATURED_KEY, featured);
+        write(ListKeys.FEATURED, featured);
         lists++;
         rows += featured.size();
 
