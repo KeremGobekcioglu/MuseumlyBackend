@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 
 // Serving reads. One column list and one mapper, so every endpoint returns the same artwork shape.
 @Component
@@ -38,6 +39,12 @@ public class JdbcArtworkReader implements ArtworkReader{
             ORDER BY p.position DESC
             LIMIT ?
             """;
+
+    private static final String ONE_SQL = "SELECT " + COLUMNS + """
+            FROM artworks a
+            WHERE a.source = ? AND a.source_id = ? AND a.status = 'ACCEPTED'
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public JdbcArtworkReader(JdbcTemplate jdbcTemplate) {
@@ -53,6 +60,18 @@ public class JdbcArtworkReader implements ArtworkReader{
     public List<ListEntry> readBefore(String listKey, int before, int limit) {
         return jdbcTemplate.query(BEFORE_SQL, this::mapEntry, listKey, before, limit);
     }
+
+    // query, not queryForObject: that one throws when there is no row, and the catch-all would make it a 500.
+    @Override
+    public Optional<ArtworkItem> find(String source, String sourceId) {
+        List<ArtworkItem> rows = jdbcTemplate.query(ONE_SQL, (rs, rowNum) -> mapItem(rs), source, sourceId);
+        if(rows.isEmpty())
+        {
+            return Optional.empty();
+        }
+        return Optional.of(rows.getFirst());
+    }
+
     private ListEntry mapEntry(ResultSet rs, int rowNum) throws SQLException
     {
         return new ListEntry(rs.getInt("position"), mapItem(rs));

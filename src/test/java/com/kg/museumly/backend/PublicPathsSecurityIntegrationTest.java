@@ -41,6 +41,8 @@ public class PublicPathsSecurityIntegrationTest {
     @Autowired
     private JwtEncoder jwtEncoder;
 
+    private static final String ARTWORK_URL = "/artworks/met/1";
+
     // Signed with our key, but it expired a day ago.
     private String expiredToken() {
         Instant past = Instant.now().minus(Duration.ofDays(2));
@@ -99,5 +101,24 @@ public class PublicPathsSecurityIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"idToken\": \"\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // The test DB has no artworks: 404 and not 401 proves the request reached the controller.
+    @Test
+    void artworks_noToken_reachesTheController() throws Exception {
+        mockMvc.perform(get(ARTWORK_URL))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void artworks_garbageToken_reachesTheController() throws Exception {
+        mockMvc.perform(get(ARTWORK_URL).header("Authorization", "Bearer not-a-jwt"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void artworks_expiredToken_reachesTheController() throws Exception {
+        mockMvc.perform(get(ARTWORK_URL).header("Authorization", "Bearer " + expiredToken()))
+                .andExpect(status().isNotFound());
     }
 }

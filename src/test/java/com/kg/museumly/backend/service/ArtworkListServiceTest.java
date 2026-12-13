@@ -1,5 +1,6 @@
 package com.kg.museumly.backend.service;
 
+import com.kg.museumly.backend.dtos.artwork.ArtworkItem;
 import com.kg.museumly.backend.dtos.artwork.ArtworkListPage;
 import com.kg.museumly.backend.dtos.artwork.ListEntry;
 import com.kg.museumly.backend.repository.ArtworkReader;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,6 +35,11 @@ public class ArtworkListServiceTest {
         public List<ListEntry> readBefore(String listKey, int before, int limit) {
             remember("before", listKey, before, limit);
             return rows;
+        }
+
+        @Override
+        public Optional<ArtworkItem> find(String source, String sourceId) {
+            return Optional.empty();
         }
 
         private void remember(String call, String key, int position, int limit) {
