@@ -1,6 +1,7 @@
 package com.kg.museumly.backend.placement;
-import com.kg.museumly.backend.met.MetDepartment;
+import com.kg.museumly.backend.section.Department;
 import com.kg.museumly.backend.section.Era;
+import com.kg.museumly.backend.section.Museum;
 import com.kg.museumly.backend.section.Section;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,15 +81,18 @@ public class PlacementBuilder {
     // Pure: one section (or section@era) list as artwork ids, in order. No database.
     static List<Long> sectionOrder(Section section, List<RankedWork> rows, Set<Long> winners)
     {
-        List<Deque<Long>> clevelandPiles = new ArrayList<>();
-        for (String department : section.getClevelandDepartments()) {
-            clevelandPiles.add(pile(rows, "cleveland", department, winners));
-        }
-        List<Deque<Long>> metPiles = new ArrayList<>();
-        for (MetDepartment department : section.getMetDepartments()) {
-            metPiles.add(pile(rows, "met", department.getCsvName(), winners));
-        }
+        List<Deque<Long>> clevelandPiles = piles(section, Museum.CLEVELAND, rows, winners);
+        List<Deque<Long>> metPiles = piles(section, Museum.MET, rows, winners);
         return MuseumTurns.deal(List.of(clevelandPiles, metPiles), BLOCK_SIZE);
+    }
+
+    private static List<Deque<Long>> piles(Section section, Museum museum, List<RankedWork> rows, Set<Long> winners)
+    {
+        List<Deque<Long>> piles = new ArrayList<>();
+        for (Department department : section.listedDepartments(museum)) {
+            piles.add(pile(rows, museum.getSource(), department.getCsvName(), winners));
+        }
+        return piles;
     }
 
     private int buildSectionList(String listKey, Section section, List<RankedWork> rows, Set<Long> winners)

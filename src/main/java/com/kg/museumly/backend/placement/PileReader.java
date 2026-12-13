@@ -1,8 +1,9 @@
 package com.kg.museumly.backend.placement;
 
 import com.kg.museumly.backend.fame.FameFile;
-import com.kg.museumly.backend.met.MetDepartment;
+import com.kg.museumly.backend.section.Department;
 import com.kg.museumly.backend.section.Era;
+import com.kg.museumly.backend.section.Museum;
 import com.kg.museumly.backend.section.Section;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -28,12 +29,6 @@ public class PileReader {
             """;
     private static final String FAMOUS_SQL = SELECT_SQL + """
             WHERE status = 'ACCEPTED' AND sitelinks >= ?
-            """;
-    // Department rule for one section. The two %s become "?, ?, ..." (one per department).
-    private static final String SECTION_WHERE = """
-            WHERE status = 'ACCEPTED'
-              AND (   (source = 'met'       AND department IN (%s))
-                   OR (source = 'cleveland' AND department IN (%s)) )
             """;
     private final JdbcTemplate jdbcTemplate;
 
@@ -65,19 +60,28 @@ public class PileReader {
     // eraCondition is "" for a whole section, or " AND era_year BETWEEN ? AND ?" with its two years in eraArgs.
     private List<RankedWork> read(Section section, String eraCondition, List<Object> eraArgs)
     {
-        List<String> metNames = new ArrayList<>();
-        for (MetDepartment department : section.getMetDepartments()) {
-            metNames.add(department.getCsvName());
-        }
-        List<String> clevelandNames = section.getClevelandDepartments();
-        String sql = SELECT_SQL
-                + SECTION_WHERE.formatted(
-                String.join(", ", Collections.nCopies(metNames.size(), "?")),
-                String.join(", ", Collections.nCopies(clevelandNames.size(), "?")))
-                + eraCondition;
+        // One "source = ? AND department IN (...)" per museum that has something listed.
+        List<String> museums = new ArrayList<>();
         List<Object> args = new ArrayList<>();
-        args.addAll(metNames);
-        args.addAll(clevelandNames);
+        for (Museum museum : Museum.values()) {
+            List<Department> departments = section.listedDepartments(museum);
+            if (departments.isEmpty()) {
+                continue;
+            }
+            String marks = String.join(", ", Collections.nCopies(departments.size(), "?"));
+            museums.add("(source = ? AND department IN (" + marks + "))");
+            args.add(museum.getSource());
+            for (Department department : departments) {
+                args.add(department.getCsvName());
+            }
+        }
+        if (museums.isEmpty()) {
+            return List.of();
+        }
+        String sql = SELECT_SQL
+                + "WHERE status = 'ACCEPTED'\n"
+                + "  AND (" + String.join(" OR ", museums) + ")\n"
+                + eraCondition;
         args.addAll(eraArgs);
         return jdbcTemplate.query(sql, this::mapRow, args.toArray());
     }

@@ -32,7 +32,7 @@ flowchart TD
 | Parça | Ne yapar | Nasıl |
 |---|---|---|
 | `V11` `placements` | 68 listenin kaydı | `(list_key, position, artwork_id)`. PK `(list_key, position)`: bir yerde tek eser, sayfa okuma indeksi. UNIQUE `(list_key, artwork_id)`: bir eser listede bir kez |
-| `PileReader` | Okur, karar vermez | Ortak SELECT + üç `WHERE`. Departman adları `Section`'dan gelir, `?` sayısı departman sayısı kadar üretilir. Eksik sinyaller SQL'de `false`/`0` olur, `sitelinks` NULL kalır (`getObject`) |
+| `PileReader` | Okur, karar vermez | Ortak SELECT + üç `WHERE`. Departman adları `Section.listedDepartments` üzerinden `Department`'tan gelir; müze başına bir `department IN (...)`, `?` sayısı departman sayısı kadar. Eksik sinyaller SQL'de `false`/`0` olur, `sitelinks` NULL kalır (`getObject`) |
 | `Winners` | Kopyalardan tek ünlü seçer | ACCEPTED satırlar arasında: Met → en kısa accession → en küçük `source_id` |
 | `Ranking.sortPile` | Bir departman yığınını sıralar | id'ye göre sırala → `SEED` ile karıştır → kararlı sıralama: sıkıcı sona, kazananlar sitelinks'e göre, sonra puan |
 | `MuseumTurns.deal` | Müzeleri sıraya sokar | Uygulamadaki `sourcesFor`. Blok 20, önce Cleveland, departmanlar her müze turunda döner, boş yığın sıra almaz |
@@ -83,14 +83,14 @@ Sonra kendine sor: sıkıcı mı (`Ranking.isBoring`), kazanan mı (aynı `wikid
 | Belirti | Muhtemel sebep | Nerede |
 |---|---|---|
 | Log 68 değil (örn. 120) | Çağ döngüsü `Era.values()` ile yazılmış (bir kez oldu) | `build()` iç döngü: `section.eras()` olmalı |
-| Bir müzenin eserleri listede hiç yok, hata da yok | Departman adı DB ile birebir tutmuyor → `IN` sessizce 0 satır | `Section` / `MetDepartment.getCsvName()`; `SELECT DISTINCT source, department` ile karşılaştır |
+| Bir müzenin eserleri listede hiç yok, hata da yok | Departman adı DB ile birebir tutmuyor → `IN` sessizce 0 satır | `Department.getCsvName()`; `SELECT DISTINCT source, department` ile karşılaştır |
 | Yanlış eserler listeye girmiş, hata yok | `?` sırası ile `args` sırası kaymış, ya da `AND`/`OR` parantezi silinmiş | `PileReader.read` |
 | Ünlüler öne çıkmıyor, `featured` boş/küçük | Fame importer çalışmamış, ya da bir importer'ın `DO UPDATE SET`'ine `wikidata_id`/`sitelinks` girmiş ve silmiş | Fame import logu; `SELECT count(*) FROM artworks WHERE sitelinks >= 3` (Met 521, Cleveland 69) |
 | Ünlü sayısı tutuyor ama hepsi "ünsüz" sıralanıyor | `sitelinks` `getInt` ile okunmuş (NULL → 0 karışır) ya da `winners` boş geçilmiş | `PileReader.mapRow`, `sectionOrder` çağrısı |
 | Her açılışta listeler yeniden kuruluyor | Build flag'i açık kalmış. Release sonrası kayıtlı pozisyonları bozar | `compose.prod.yaml` |
 | Yeniden kurunca sıra değişti | `SEED` ya da veri değişti (yeni/REJECTED eser, farklı CSV) | Release öncesi sorun değil |
 | Build hata verdi, listeler eski haliyle duruyor | Beklenen: transaction geri aldı (örn. UNIQUE ihlali = bir eser listeye iki kez yazılmak istendi) | Log'daki exception |
-| `IN ()` syntax hatası | Bir bölümün bir müzede departmanı kalmamış | `Section` |
+| Bir bölümde bir müze hiç yok | O müzenin listed departmanı kalmamış (koşuldan çıkarılır, SQL hatası vermez) | `Department` (`listed`), `Section` |
 | Sunucuda `DISCOVERED` eser listede | Yerel deneme değişikliği commit'lenmiş | `PileReader`, `git log -p` |
 
 Build sonrası REJECTED olan bir eser listede kalır; endpoint `status = 'ACCEPTED'` ile okuduğu için görünmez. Pozisyonlar kaymaz, sadece o sayfa bir eksik gelir.
@@ -106,9 +106,9 @@ Build sonrası REJECTED olan bir eser listede kalır; endpoint `status = 'ACCEPT
 | Puan tablosu | `Ranking.points` | decisions §6 |
 | Ün eşiği (3) | `FameFile.MIN_SITELINKS` | Yükseltmek serbest; düşürmek bölüm dışı departmanlar için müze re-import ister |
 | `featured` çeşitliliği | `FeaturedOrder.ARTIST_GAP` (5), `MAX_RUN` (3) | `FeaturedOrderTest` |
-| Bölüm departmanları / çağ aralığı | `Section` | Liste içerikleri değişir. Çağ aralığı değişirse liste anahtarları değişir |
+| Bölüm departmanları / çağ aralığı | `Section` (departman kapatmak: `Department`, yalnızca yayından önce) | Liste içerikleri değişir. Çağ aralığı değişirse liste anahtarları değişir |
 | Çağ id'leri | `Era` | **Değiştirme**: liste anahtarlarında ve uygulamada kayıtlı |
-| Yeni müze | `PileReader.read` (SQL'e müze), `sectionOrder` (yeni yığın listesi), `Section` (departmanlar) | Tur sırası kararı gerekir |
+| Yeni müze | `PileReader.read` (SQL'e müze), `sectionOrder` (yeni yığın listesi), `Museum`, `Department`, `Section` | Tur sırası kararı gerekir |
 | Bölüm listelerinde sanatçı çeşitliliği | Yok | Karar bekliyor (6 Hokusai bir blokta) |
 | Append modu | Yok | **Release öncesi şart**: silip kurmak yerine yeni eserleri listenin sonuna ekle |
 
@@ -116,6 +116,7 @@ Build sonrası REJECTED olan bir eser listede kalır; endpoint `status = 'ACCEPT
 
 | Tarih | Karar | Neden | Alternatif |
 |---|---|---|---|
+| 12-14 | İki müzenin departmanları tek enum’da (`Department`), `listed` ile kapatma | Departman kapatmak için tek dosya; sadece section/era listelerini etkiler, yalnızca yayından önce | İki ayrı liste (`MetDepartment` + `Section` içinde string) |
 | 12-11 | Sıkıcı tür listesi şimdilik aynı | İlk 200'de coin yok, başka açık sıkıcı tür yok | Arms and Armor'ı eklemek (uygulamada bakılacak) |
 | 12-11 | `featured` eşitlik: küçük id önce | En basit, deterministik | Seed'li karıştırma |
 | 12-11 | `sectionOrder` / `featuredOrder` saf fonksiyon | Mock'suz test | Mockito ile `build()` testi |
