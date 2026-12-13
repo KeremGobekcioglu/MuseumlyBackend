@@ -1,5 +1,7 @@
 package com.kg.museumly.backend.section;
 
+import java.util.Optional;
+
 // Copy of the app's Era: same ids, ranges and order. Declaration order is timeline order.
 // Ids go into list keys ("asia@1700s"), so treat them as permanent. Both ends are inclusive.
 public enum Era {
@@ -40,5 +42,15 @@ public enum Era {
 
     public int getEnd() {
         return end;
+    }
+
+    // The era with this id ("1600s"), or empty for an unknown one.
+    public static Optional<Era> fromId(String id) {
+        for (Era era : values()) {
+            if (era.id.equals(id)) {
+                return Optional.of(era);
+            }
+        }
+        return Optional.empty();
     }
 }
