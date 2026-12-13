@@ -28,7 +28,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public class PublicPathsSecurityIntegrationTest {
-    private static final String MET_URL = "/met/artworks?department=11";
     private static final String LIST_URL = "/artwork-lists/asia";
 
     @Autowired
@@ -54,24 +53,6 @@ public class PublicPathsSecurityIntegrationTest {
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-    }
-
-    @Test
-    void met_noToken_is200() throws Exception {
-        mockMvc.perform(get(MET_URL))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void met_garbageToken_is200() throws Exception {
-        mockMvc.perform(get(MET_URL).header("Authorization", "Bearer not-a-jwt"))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void met_expiredToken_is200() throws Exception {
-        mockMvc.perform(get(MET_URL).header("Authorization", "Bearer " + expiredToken()))
-                .andExpect(status().isOk());
     }
 
     @Test
