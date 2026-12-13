@@ -1,6 +1,6 @@
 package com.kg.museumly.backend;
 
-// Same setup as AuthEdgeCasesIntegrationTest; adjust imports to match it.
+// Same setup as AuthEdgeCasesIntegrationTest
 import com.kg.museumly.backend.security.google.GoogleTokenVerificationClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +15,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 public class PublicPathsSecurityIntegrationTest {
     private static final String MET_URL = "/met/artworks?department=11";
+    private static final String LIST_URL = "/artwork-lists/asia";
 
     @Autowired
     private MockMvc mockMvc;
@@ -69,6 +69,24 @@ public class PublicPathsSecurityIntegrationTest {
     @Test
     void met_expiredToken_is200() throws Exception {
         mockMvc.perform(get(MET_URL).header("Authorization", "Bearer " + expiredToken()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void artworkLists_noToken_is200() throws Exception {
+        mockMvc.perform(get(LIST_URL))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void artworkLists_garbageToken_is200() throws Exception {
+        mockMvc.perform(get(LIST_URL).header("Authorization", "Bearer not-a-jwt"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void artworkLists_expiredToken_is200() throws Exception {
+        mockMvc.perform(get(LIST_URL).header("Authorization", "Bearer " + expiredToken()))
                 .andExpect(status().isOk());
     }
 
