@@ -27,7 +27,7 @@ import java.util.List;
 public class SecurityConfig
 {
     // Anyone may call these, and the token is not even read on them.
-    private static final String[] PUBLIC_PATHS = {"/actuator/health", "/auth/**", "/met/**", "/artwork-lists/**", "/artworks/**"};
+    private static final String[] PUBLIC_PATHS = {"/actuator/health", "/auth/**", "/artwork-lists/**", "/artworks/**"};
     /**
      * @Bean means “Spring, take the object this method returns and manage it.”
      * CSRF: off. CSRF protection defends against a malicious website making
