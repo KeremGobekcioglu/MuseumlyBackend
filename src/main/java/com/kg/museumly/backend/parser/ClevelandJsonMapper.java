@@ -2,7 +2,8 @@ package com.kg.museumly.backend.parser;
 
 import com.kg.museumly.backend.fame.FameEntry;
 import com.kg.museumly.backend.fame.FameFile;
-import com.kg.museumly.backend.section.Section;
+import com.kg.museumly.backend.section.Department;
+import com.kg.museumly.backend.section.Museum;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ import java.util.Set;
 // Maps one record of Cleveland's data.json to a row, or null if we don't import it.
 public final class ClevelandJsonMapper {
 
-    static final Set<String> DEPARTMENTS = Section.clevelandDepartmentNames();
+    static final Set<String> DEPARTMENTS = Department.csvNames(Museum.CLEVELAND);
 
     private ClevelandJsonMapper() {
     }

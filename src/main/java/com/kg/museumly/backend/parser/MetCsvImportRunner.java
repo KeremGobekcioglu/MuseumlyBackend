@@ -2,7 +2,8 @@ package com.kg.museumly.backend.parser;
 
 import com.kg.museumly.backend.fame.FameEntry;
 import com.kg.museumly.backend.fame.FameFile;
-import com.kg.museumly.backend.met.MetDepartment;
+import com.kg.museumly.backend.section.Department;
+import com.kg.museumly.backend.section.Museum;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -29,7 +30,7 @@ public class MetCsvImportRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(MetCsvImportRunner.class);
 
-    private static final Set<String> DEPARTMENTS = MetDepartment.csvNames();
+    private static final Set<String> DEPARTMENTS = Department.csvNames(Museum.MET);
 
     private final boolean enabled;
     private final String csvPath;

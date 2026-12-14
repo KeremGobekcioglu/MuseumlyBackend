@@ -1,4 +1,5 @@
 package com.kg.museumly.backend.placement;
+import com.kg.museumly.backend.section.Museum;
 import com.kg.museumly.backend.section.Section;
 
 import java.util.ArrayList;
@@ -61,11 +62,12 @@ public final class FeaturedOrder {
     static String groupOf(RankedWork work)
     {
         for (Section section : Section.values()) {
-            boolean inSection = "met".equals(work.source())
-                    ? section.getMetDepartments().stream().anyMatch(d -> d.getCsvName().equals(work.department()))
-                    : section.getClevelandDepartments().contains(work.department());
-            if (inSection) {
-                return section.getId();
+            for (Museum museum : Museum.values()) {
+                if (museum.getSource().equals(work.source())
+                        && section.departments(museum).stream()
+                                .anyMatch(d -> d.getCsvName().equals(work.department()))) {
+                    return section.getId();
+                }
             }
         }
         return work.department();

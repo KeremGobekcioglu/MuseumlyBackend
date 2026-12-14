@@ -21,7 +21,7 @@ API_URL = "https://www.wikidata.org/w/api.php"
 FAMOUS = 3  # only used by the report; the files keep everything > 0
 OVERRIDES = Path(__file__).with_name("overrides.csv")
 
-# Copied from MetDepartment.java (csvName) and Section.java (Cleveland names). Keep in step.
+# Copied from Department.java (csvName). Keep in step.
 MET_SECTION_DEPARTMENTS = {
     "Ancient West Asian Art", "Arts of Africa, Oceania, and the Americas", "Asian Art",
     "Egyptian Art", "European Paintings", "European Sculpture and Decorative Arts",
