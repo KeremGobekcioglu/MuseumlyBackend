@@ -15,7 +15,7 @@ import java.util.Optional;
 public class JdbcArtworkReader implements ArtworkReader{
     private static final String UNTITLED = "Untitled";
 
-    private static final String COLUMNS = """
+    static final String COLUMNS = """
             a.source, a.source_id, a.title, a.object_name,
             a.artist_display_name, a.artist_display_bio, a.object_date, a.begin_year,
             a.classification, a.department, a.medium, a.dimensions, a.credit_line,
@@ -76,7 +76,7 @@ public class JdbcArtworkReader implements ArtworkReader{
     {
         return new ListEntry(rs.getInt("position"), mapItem(rs));
     }
-    private ArtworkItem mapItem(ResultSet rs) throws SQLException {
+    static ArtworkItem mapItem(ResultSet rs) throws SQLException {
         return new ArtworkItem(
                 rs.getString("source"),
                 rs.getString("source_id"),

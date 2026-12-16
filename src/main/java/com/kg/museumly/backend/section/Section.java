@@ -76,4 +76,17 @@ public enum Section {
         }
         return Optional.empty();
     }
+
+    // The section of a work, from its source and CSV department name. Unlisted departments count.
+    // Empty for departments no section has (famous-only works, which live only in featured).
+    public static Optional<Section> ofDepartment(String source, String department) {
+        for (Section section : values()) {
+            for (Department d : section.departments) {
+                if (d.getMuseum().getSource().equals(source) && d.getCsvName().equals(department)) {
+                    return Optional.of(section);
+                }
+            }
+        }
+        return Optional.empty();
+    }
 }

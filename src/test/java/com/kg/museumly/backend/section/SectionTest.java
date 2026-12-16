@@ -52,4 +52,12 @@ class SectionTest {
         assertTrue(Section.fromId("featured").isEmpty());
         assertTrue(Section.fromId("ASIA").isEmpty());
     }
+
+    @Test
+    void ofDepartment_findsTheSectionOrNothing() {
+        assertEquals(Optional.of(Section.ASIA), Section.ofDepartment("met", "Asian Art"));
+        assertEquals(Optional.of(Section.ASIA), Section.ofDepartment("cleveland", "Japanese Art"));
+        assertEquals(Optional.empty(), Section.ofDepartment("met", "Drawings and Prints")); // famous-only
+        assertEquals(Optional.empty(), Section.ofDepartment("met", "Japanese Art"));        // that name is Cleveland's
+    }
 }
