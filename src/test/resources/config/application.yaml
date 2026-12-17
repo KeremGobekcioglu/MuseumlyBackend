@@ -23,6 +23,9 @@ logging:
     level: "%5p [user=%X{userId:-anonymous}]"
 
 museumly:
+  image-size:
+    met:
+      enabled: false
   crawler:
     met:
       enabled: false
