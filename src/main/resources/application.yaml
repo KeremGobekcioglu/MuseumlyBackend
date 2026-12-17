@@ -36,6 +36,13 @@ museumly:
       json-path: cleveland/data.json # relative to the working dir (project root); override with MUSEUMLY_IMPORT_CLEVELAND_JSON_PATH
     fame:
       enabled: false
+  image-size:
+    met:
+      enabled: false
+      scope: pilot
+      pilot-max-position: 40
+      batch-size: 20
+      pacing-ms: 1000
   crawler:
     met:
       enabled: false
