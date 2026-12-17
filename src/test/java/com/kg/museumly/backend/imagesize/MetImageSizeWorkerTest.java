@@ -7,6 +7,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Instant;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.mockito.Mockito.*;
 
 class MetImageSizeWorkerTest {
@@ -19,6 +20,13 @@ class MetImageSizeWorkerTest {
     void setUp() {
         when(picker.pickNext(0, "pilot", 40, 20))
                 .thenReturn(List.of(new MetImageSizePicker.Candidate(7, "100", "small")));
+    }
+
+    @Test
+    void rejectsInvalidScopeAtConstruction() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MetImageSizeWorker("pilt", 40, 20, 0, picker, reader, writer))
+                .withMessageContainingAll("museumly.image-size.met.scope", "pilot", "all", "pilt");
     }
 
     @Test

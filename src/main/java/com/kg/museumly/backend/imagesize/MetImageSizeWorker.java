@@ -43,6 +43,9 @@ public class MetImageSizeWorker {
             @Value("${museumly.image-size.met.batch-size}") int batchSize,
             @Value("${museumly.image-size.met.pacing-ms}") long pacingMs,
             MetImageSizePicker picker, ImageHeaderReader reader, MetImageSizeWriter writer) {
+        if (!"pilot".equals(scope) && !"all".equals(scope)) {
+            throw new IllegalArgumentException("museumly.image-size.met.scope must be 'pilot' or 'all', got '" + scope + "'");
+        }
         this.scope = scope;
         this.pilotMaxPosition = pilotMaxPosition;
         this.batchSize = batchSize;
