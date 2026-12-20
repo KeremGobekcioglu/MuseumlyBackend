@@ -33,7 +33,10 @@ public class ImageHeaderReader {
 
     public ImageSizeResult read(String url) {
         try {
-            URI uri = URI.create(url);
+            // Met file names can contain spaces; OkHttp in the app encodes them, URI.create refuses them.
+// Safe because no Met URL contains '%' (checked 2026-12-20), so nothing is encoded twice.
+            String encoded = url.replace(" ", "%20");
+            URI uri = URI.create(encoded);
             if (uri.getHost() == null || !("https".equalsIgnoreCase(uri.getScheme())
                     || "http".equalsIgnoreCase(uri.getScheme()))) {
                 return ImageSizeResult.failed("bad url");
