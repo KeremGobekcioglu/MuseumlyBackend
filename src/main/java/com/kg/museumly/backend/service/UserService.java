@@ -72,9 +72,9 @@ public class UserService {
         Optional<User> existingUser = userRepository.findByGoogleSub(googleSub);
         if (existingUser.isPresent())
         {
-            User user = existingUser.get();
-            user.updateProfile(displayName, pictureUrl);
-            return userRepository.save(user);
+            // Profile update moved to SessionService.openSession, under a row lock:
+            // saving this detached copy could re-insert a user deleted in between.
+            return existingUser.get();
         }
         for(int attempt = 1; attempt<=memberNumberMaxAttempts; attempt++)
         {

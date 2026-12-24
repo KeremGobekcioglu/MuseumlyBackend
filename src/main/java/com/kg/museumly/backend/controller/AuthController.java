@@ -2,6 +2,7 @@ package com.kg.museumly.backend.controller;
 
 import com.kg.museumly.backend.dtos.AuthResponse;
 import com.kg.museumly.backend.dtos.GoogleLoginRequest;
+import com.kg.museumly.backend.dtos.LoginResult;
 import com.kg.museumly.backend.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,7 +25,12 @@ public class AuthController {
     @PostMapping("/google")
     public AuthResponse loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request)
     {
-        String accessToken = authService.loginWithGoogle(request.idToken());
-        return new AuthResponse(accessToken);
+        LoginResult result = authService.loginWithGoogle(request.idToken());
+        return new AuthResponse(
+                result.accessToken(),
+                result.refreshToken(),
+                result.refreshExpiresAt(),
+                result.googleSub()
+        );
     }
 }

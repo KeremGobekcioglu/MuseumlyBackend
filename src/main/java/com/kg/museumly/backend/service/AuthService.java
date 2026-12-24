@@ -1,6 +1,7 @@
 package com.kg.museumly.backend.service;
 
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
+import com.kg.museumly.backend.dtos.LoginResult;
 import com.kg.museumly.backend.entity.User;
 import com.kg.museumly.backend.security.google.GoogleTokenVerifier;
 import com.kg.museumly.backend.security.jwt.JwtService;
@@ -12,14 +13,15 @@ public class AuthService {
     private final GoogleTokenVerifier googleTokenVerifier;
     private final UserService userService;
     private final JwtService jwtService;
-
-    public AuthService(GoogleTokenVerifier googleTokenVerifier, UserService userService, JwtService jwtService) {
+    private final SessionService sessionService;
+    public AuthService(GoogleTokenVerifier googleTokenVerifier, UserService userService, JwtService jwtService, SessionService sessionService) {
         this.googleTokenVerifier = googleTokenVerifier;
         this.userService = userService;
         this.jwtService = jwtService;
+        this.sessionService = sessionService;
     }
 
-    public String loginWithGoogle(String idToken)
+    public LoginResult loginWithGoogle(String idToken)
     {
         GoogleIdToken.Payload payload = googleTokenVerifier.verify(idToken);
         String googleSub = payload.getSubject();
@@ -28,6 +30,14 @@ public class AuthService {
         String displayName = (String) payload.get("name");
         String pictureUrl = (String) payload.get("picture");
         User user = userService.findOrCreateByGoogleSub(googleSub, email, displayName, pictureUrl);
-        return jwtService.issueToken(user.getId());
+        SessionService.NewRefreshToken refresh = sessionService.openSession(user.getId(), displayName, pictureUrl);
+        String accessToken = jwtService.issueToken(user.getId());
+
+        return new LoginResult(
+            accessToken,
+                refresh.rawToken(),
+                refresh.expiresAt(),
+                googleSub
+        );
     }
 }

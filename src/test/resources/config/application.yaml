@@ -18,6 +18,9 @@ jwt:
   secret: U3LM3XP4vWUenm/7H/1I2fRAi5WWTk8VjKWeVNRJTgw= # test-only secret, not used outside tests
   ttl: 30d # 30 DAYS, not minutes.
 
+refresh-token:
+  inactivity: 30d # sliding: every successful refresh starts a new 30 days
+
 logging:
   pattern:
     level: "%5p [user=%X{userId:-anonymous}]"

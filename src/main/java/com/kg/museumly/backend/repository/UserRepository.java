@@ -5,7 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 import java.util.UUID;
-
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 /**
  * extends JpaRepository<User, UUID> — User is the entity, UUID is the type of its @Id field.
  * By extending this interface (no implementation body needed),
@@ -33,4 +36,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * SELECT * FROM users WHERE google_sub = ?
      */
     Optional<User> findByGoogleSub(String googleSub);
+
+    /**
+     * SELECT ... FROM users WHERE id = ? FOR UPDATE
+     * Locks the user's row until the transaction ends, so login, refresh and (later) deletion
+     * of the same user run one after another. Must be called inside a @Transactional method.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") UUID id);
 }
