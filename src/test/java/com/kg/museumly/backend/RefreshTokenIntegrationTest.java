@@ -3,6 +3,7 @@ package com.kg.museumly.backend;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.jayway.jsonpath.JsonPath;
 import com.kg.museumly.backend.security.google.GoogleTokenVerificationClient;
+import com.kg.museumly.backend.service.SessionCleanup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,6 +41,12 @@ class RefreshTokenIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private SessionCleanup sessionCleanup;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @MockitoBean
     private GoogleTokenVerificationClient googleClient;
@@ -166,6 +174,38 @@ class RefreshTokenIntegrationTest {
         logout("unknown-token");
         logout(token);
         logout(token);
+    }
+
+    @Test
+    void cleanup_deletesASignedOutSession_butKeepsUsedTokensOfALiveOne() throws Exception {
+        String signedOut = loginRefreshToken(UUID.randomUUID().toString());
+        logout(signedOut);
+        String used = loginRefreshToken(UUID.randomUUID().toString());
+        String live = refreshOk(used);
+
+        sessionCleanup.deleteEndedSessions();
+
+        assertThat(rowCount(signedOut)).isZero();
+        assertRejected(used);
+        // Rejected only because the used row survived and its reuse closed the session.
+        assertRejected(live);
+    }
+
+    @Test
+    void cleanup_deletesASessionUnusedFor30Days() throws Exception {
+        String token = loginRefreshToken(UUID.randomUUID().toString());
+        when(clock.instant()).thenReturn(start.plus(30, ChronoUnit.DAYS));
+
+        sessionCleanup.deleteEndedSessions();
+
+        assertThat(rowCount(token)).isZero();
+    }
+
+    // The table stores hashes, so Postgres hashes the token the same way.
+    private int rowCount(String token) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM refresh_tokens WHERE token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')",
+                Integer.class, token);
     }
 
     // Every logout must answer 204, so the check lives here.
