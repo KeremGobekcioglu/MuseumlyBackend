@@ -62,4 +62,9 @@ public class AuthService {
                 session.newRefreshToken().expiresAt()
         );
     }
+
+    public void logout(String refreshToken)
+    {
+        sessionService.endSession(refreshToken);
+    }
 }

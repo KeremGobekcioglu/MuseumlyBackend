@@ -136,4 +136,43 @@ class RefreshTokenIntegrationTest {
                 .andReturn();
         return result.getResponse().getContentAsString();
     }
+
+    @Test
+    void logout_endsThisLoginButNotTheOtherDevice() throws Exception {
+        String googleSub = UUID.randomUUID().toString();
+        String phone = loginRefreshToken(googleSub);
+        String tablet = loginRefreshToken(googleSub);
+
+        logout(phone);
+
+        assertRejected(phone);
+        refreshOk(tablet);
+    }
+
+    // The app can send the old token when a refresh finished just before the logout.
+    @Test
+    void logout_withAnAlreadySwappedToken_endsTheNewOneToo() throws Exception {
+        String first = loginRefreshToken(UUID.randomUUID().toString());
+        String second = refreshOk(first);
+
+        logout(first);
+
+        assertRejected(second);
+    }
+
+    @Test
+    void logout_withUnknownOrEndedToken_isStill204() throws Exception {
+        String token = loginRefreshToken(UUID.randomUUID().toString());
+        logout("unknown-token");
+        logout(token);
+        logout(token);
+    }
+
+    // Every logout must answer 204, so the check lives here.
+    private void logout(String token) throws Exception {
+        mockMvc.perform(post("/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + token + "\"}"))
+                .andExpect(status().isNoContent());
+    }
 }
