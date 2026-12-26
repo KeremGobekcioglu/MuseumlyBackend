@@ -18,6 +18,9 @@ jwt:
   secret: ${JWT_SECRET} # addes as environmetn variable through ide.
   ttl: 30d # 30 DAYS, not minutes.
 
+refresh-token:
+  inactivity: 30d # sliding: every successful refresh starts a new 30 days
+
 member-number:
   min: 100
   max: 9999

@@ -28,16 +28,14 @@ public class UserServiceTest {
     private final UserService service = new UserService(repository, 100, 999, 10);
 
     @Test
-    public void existingUserGetsGoogleProfileIncludingNullPicture() {
+    public void existingUserIsReturnedWithoutAnyWrite() {
         User stored = user(SUB, 123, "Old Name", "https://old/pic.jpg");
         when(repository.findByGoogleSub(SUB)).thenReturn(Optional.of(stored));
-        when(repository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         User result = service.findOrCreateByGoogleSub(SUB, "a@example.com", "New Name", null);
 
-        assertEquals("New Name", result.getDisplayName());
-        assertNull(result.getPictureUrl());
-        verify(repository).save(stored);
+        assertSame(stored, result);
+        verify(repository, never()).save(any());
         verify(repository, never()).saveAndFlush(any());
     }
 

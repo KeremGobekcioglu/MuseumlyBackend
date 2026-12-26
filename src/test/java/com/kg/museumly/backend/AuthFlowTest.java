@@ -10,10 +10,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +49,17 @@ public class AuthFlowTest {
 
     @Value("${member-number.max}")
     private int memberNumberMax;
+
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
+
+    @Value("${refresh-token.inactivity}")
+    private Duration refreshInactivity;
+
 
     @Test
     void googleLogin_thenMe_returnsTheSameUser() throws Exception {
@@ -129,13 +148,17 @@ public class AuthFlowTest {
         when(googleClient.verify(idToken)).thenReturn(token);
     }
 
-    private String login(String idToken) throws Exception {
+    private String loginJson(String idToken) throws Exception {
         MvcResult result = mockMvc.perform(post("/auth/google")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"idToken\":\"" + idToken + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+        return result.getResponse().getContentAsString();
+    }
+
+    private String login(String idToken) throws Exception {
+        return JsonPath.read(loginJson(idToken), "$.accessToken");
     }
 
     private String meId(String accessToken) throws Exception {
@@ -147,5 +170,56 @@ public class AuthFlowTest {
                 .andExpect(status().isOk())
                 .andReturn();
         return result.getResponse().getContentAsString();
+    }
+
+    @Test
+    void googleLogin_returnsRefreshPairAndGoogleSub_andJwtSubjectIsMeId() throws Exception {
+        String googleSub = UUID.randomUUID().toString();
+        stubGoogleToken("google-token-r1", googleSub, "refresh@example.com");
+        Instant before = Instant.now();
+
+        String body = loginJson("google-token-r1");
+
+        String accessToken = JsonPath.read(body, "$.accessToken");
+        String refreshToken = JsonPath.read(body, "$.refreshToken");
+        Instant refreshExpiresAt = Instant.parse(JsonPath.read(body, "$.refreshExpiresAt"));
+        assertThat((String) JsonPath.read(body, "$.googleSub")).isEqualTo(googleSub);
+        assertThat(refreshToken).hasSize(43); // 32 random bytes, base64url, no padding
+        assertThat(refreshExpiresAt)
+                .isBetween(before.plus(refreshInactivity), Instant.now().plus(refreshInactivity));
+        // The app derives its local owner from the JWT subject, so it must equal /me.id.
+        assertThat(jwtDecoder.decode(accessToken).getSubject()).isEqualTo(meId(accessToken));
+    }
+
+    @Test
+    void googleLogin_storesOnlyTheHashOfTheRefreshToken() throws Exception {
+        stubGoogleToken("google-token-r2", UUID.randomUUID().toString(), "hash@example.com");
+
+        String refreshToken = JsonPath.read(loginJson("google-token-r2"), "$.refreshToken");
+
+        // Computed here, not via SessionService, so a changed hashing rule breaks this test.
+        String expectedHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(refreshToken.getBytes(StandardCharsets.US_ASCII)));
+        Integer byHash = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM refresh_tokens WHERE token_hash = ?", Integer.class, expectedHash);
+        Integer byRaw = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM refresh_tokens WHERE token_hash = ?", Integer.class, refreshToken);
+        assertThat(byHash).isEqualTo(1);
+        assertThat(byRaw).isZero();
+    }
+
+    @Test
+    void twoLoginsOfSameUser_openTwoIndependentLiveSessions() throws Exception {
+        String googleSub = UUID.randomUUID().toString();
+        stubGoogleToken("google-token-d1", googleSub, "devices@example.com");
+        stubGoogleToken("google-token-d2", googleSub, "devices@example.com");
+
+        String userId = meId(login("google-token-d1"));
+        login("google-token-d2");
+
+        List<UUID> liveSessions = jdbcTemplate.queryForList(
+                "SELECT session_id FROM refresh_tokens WHERE user_id = ? AND consumed_at IS NULL AND revoked_at IS NULL",
+                UUID.class, UUID.fromString(userId));
+        assertThat(liveSessions).hasSize(2).doesNotHaveDuplicates();
     }
 }

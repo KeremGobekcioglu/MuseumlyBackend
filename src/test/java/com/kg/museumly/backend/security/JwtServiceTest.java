@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 
 import javax.crypto.SecretKey;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -30,7 +31,7 @@ class JwtServiceTest {
     private final SecretKey key = jwtConfig.jwtSecretKey(randomBase64Secret());
     private final JwtEncoder encoder = jwtConfig.jwtEncoder(key);
     private final JwtDecoder decoder = jwtConfig.jwtDecoder(key);
-    private final JwtService jwtService = new JwtService(encoder, TTL);
+    private final JwtService jwtService = new JwtService(encoder, TTL, Clock.systemUTC());
 
     @Test
     void issuedToken_decodesToSameUserId() {
@@ -61,7 +62,7 @@ class JwtServiceTest {
     @Test
     void decoder_rejectsTokenSignedWithDifferentKey() {
         SecretKey otherKey = jwtConfig.jwtSecretKey(randomBase64Secret());
-        JwtService otherService = new JwtService(jwtConfig.jwtEncoder(otherKey), TTL);
+        JwtService otherService = new JwtService(jwtConfig.jwtEncoder(otherKey), TTL, Clock.systemUTC());
 
         String forgedToken = otherService.issueToken(UUID.randomUUID());
 
