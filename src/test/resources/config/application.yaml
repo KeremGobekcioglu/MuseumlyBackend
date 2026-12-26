@@ -16,7 +16,7 @@ google:
 
 jwt:
   secret: U3LM3XP4vWUenm/7H/1I2fRAi5WWTk8VjKWeVNRJTgw= # test-only secret, not used outside tests
-  ttl: 30d # 30 DAYS, not minutes.
+  ttl: 1h # short on purpose: an issued access token can't be cancelled. The app refreshes it.
 
 refresh-token:
   inactivity: 30d # sliding: every successful refresh starts a new 30 days

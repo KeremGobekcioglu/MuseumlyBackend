@@ -132,4 +132,21 @@ public class SessionService {
             throw new IllegalStateException("SHA-256 is required by every JVM", e);
         }
     }
+
+    // Ends the login this token belongs to. Other devices keep their own sessions.
+    @Transactional
+    public void endSession(String rawToken)
+    {
+        // The table stores only hashes, so search by hash.
+        Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash(sha256Hex(rawToken));
+        if (found.isEmpty())
+        {
+            return; // unknown token: no login to end
+        }
+        RefreshToken token = found.get();
+        // Wait for a refresh that is running right now, or its new token would survive the logout.
+        userRepository.findByIdForUpdate(token.getUserId());
+        // By session, not by token: the app may have sent a token that was just swapped.
+        refreshTokenRepository.revokeLiveToken(token.getSessionId(), clock.instant());
+    }
 }

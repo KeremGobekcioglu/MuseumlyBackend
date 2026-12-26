@@ -3,10 +3,8 @@ package com.kg.museumly.backend.controller;
 import com.kg.museumly.backend.dtos.*;
 import com.kg.museumly.backend.service.AuthService;
 import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/auth")
@@ -39,4 +37,14 @@ public class AuthController {
     {
         return authService.refresh(request.refreshToken());
     }
+
+    // Always 204 for a non-blank token. The user wanted to leave and has left,
+    // so an unknown or already ended token is not an error.
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@Valid @RequestBody LogoutRequest request)
+    {
+        authService.logout(request.refreshToken());
+    }
+
 }

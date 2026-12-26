@@ -9,7 +9,7 @@ Spring Boot backend for the Museumly app (Compose Multiplatform client). It hand
 | Area | State |
 |---|---|
 | Google sign-in (`POST /auth/google`) | Done, tested |
-| JWT issue and verification (stateless, 30-day TTL) | Done, tested |
+| JWT issue and verification (stateless, 1-hour TTL) | Done, tested |
 | `GET /me` | Done |
 | Request logging with user id in the log pattern | Done |
 | CI (tests on every push/PR) and SSH deploy on `main` | Done |
@@ -69,7 +69,7 @@ Tests (`./mvnw verify`) use Testcontainers and a test-only secret from `src/test
 | Property / env var | Purpose |
 |---|---|
 | `JWT_SECRET` | Base64 HMAC key for signing JWTs. Never commit. |
-| `jwt.ttl` | Token lifetime (default `30d`). |
+| `jwt.ttl` | Token lifetime (default `1h`). |
 | `google.oauth.client-id` | Expected audience of Google ID tokens. |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Datasource under the `prod` profile. |
 | `PORT` | Server port under `prod` (default 8080). |
