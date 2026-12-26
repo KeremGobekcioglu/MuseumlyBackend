@@ -102,4 +102,15 @@ public class PublicPathsSecurityIntegrationTest {
         mockMvc.perform(get(ARTWORK_URL).header("Authorization", "Bearer " + expiredToken()))
                 .andExpect(status().isNotFound());
     }
+
+    // Refresh is called exactly when the access token has expired, so that token must not block it.
+    // Blank refreshToken: 400 and not 401 proves the request reached the controller.
+    @Test
+    void authRefresh_expiredToken_reachesTheController() throws Exception {
+        mockMvc.perform(post("/auth/refresh")
+                        .header("Authorization", "Bearer " + expiredToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\": \"\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }
