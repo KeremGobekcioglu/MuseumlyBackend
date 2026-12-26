@@ -74,7 +74,7 @@ public class SessionService {
     {
         String hash = sha256Hex(rawToken);
         Optional<UUID> userId = refreshTokenRepository.findUserIdByTokenHash(hash);
-        // findIdForUpdate locks the row, so other refreshes for this user wait here
+        // findByIdForUpdate locks the row, so other refreshes for this user wait here
         if(userId.isEmpty() || userRepository.findByIdForUpdate(userId.get()).isEmpty())
         {
             return Optional.empty();
@@ -104,7 +104,7 @@ public class SessionService {
         return Optional.of(new RotatedSession(current.getUserId(), next));
     }
 
-    // Saves a new token for an existing session. Only the hash is stored; the raw token is returned once, for the app.
+    // Saves a new token for a new or existing session. Only the hash is stored; the raw token is returned once, for the app.
     // Call it inside a transaction that already holds the user lock.
     private NewRefreshToken insertToken(UUID userId, UUID sessionId, Instant now) {
         Instant expiresAt = now.plus(inactivity);

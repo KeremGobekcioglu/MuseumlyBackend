@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-// Step 1 only inserts. Lookups by hash and family revocation come in step 2.
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
     // Only the id, not the entity: Hibernate would hand the same stale object back after the lock.
