@@ -1,8 +1,6 @@
 package com.kg.museumly.backend.controller;
 
-import com.kg.museumly.backend.dtos.AuthResponse;
-import com.kg.museumly.backend.dtos.GoogleLoginRequest;
-import com.kg.museumly.backend.dtos.LoginResult;
+import com.kg.museumly.backend.dtos.*;
 import com.kg.museumly.backend.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,5 +30,13 @@ public class AuthController {
                 result.refreshExpiresAt(),
                 result.googleSub()
         );
+    }
+
+    @PostMapping("/refresh")
+    public RefreshResponse refresh(
+            @Valid @RequestBody RefreshRequest request
+    )
+    {
+        return authService.refresh(request.refreshToken());
     }
 }

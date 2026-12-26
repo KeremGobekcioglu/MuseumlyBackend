@@ -2,10 +2,15 @@ package com.kg.museumly.backend.service;
 
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.kg.museumly.backend.dtos.LoginResult;
+import com.kg.museumly.backend.dtos.RefreshResponse;
 import com.kg.museumly.backend.entity.User;
+import com.kg.museumly.backend.exception.ApiException;
 import com.kg.museumly.backend.security.google.GoogleTokenVerifier;
 import com.kg.museumly.backend.security.jwt.JwtService;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -38,6 +43,23 @@ public class AuthService {
                 refresh.rawToken(),
                 refresh.expiresAt(),
                 googleSub
+        );
+    }
+
+    // Not @Transactional: rotate() must commit before we throw or issue the JWT.
+    public RefreshResponse refresh(String refreshToken)
+    {
+        Optional<SessionService.RotatedSession> rotatedSession = sessionService.rotate(refreshToken);
+        if(rotatedSession.isEmpty())
+        {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Sign in again");
+        }
+        SessionService.RotatedSession session = rotatedSession.get();
+        String accessToken = jwtService.issueToken(session.userId());
+        return new RefreshResponse(
+                accessToken,
+                session.newRefreshToken().rawToken(),
+                session.newRefreshToken().expiresAt()
         );
     }
 }

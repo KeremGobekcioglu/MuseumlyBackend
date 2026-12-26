@@ -59,4 +59,7 @@ public class RefreshToken {
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getConsumedAt() { return consumedAt; }
     public Instant getRevokedAt() { return revokedAt; }
+    public void consume(Instant now) {
+        this.consumedAt = now;
+    }
 }

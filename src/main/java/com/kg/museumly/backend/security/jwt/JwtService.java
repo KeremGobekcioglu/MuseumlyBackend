@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -17,16 +18,18 @@ public class JwtService {
 
     private final JwtEncoder jwtEncoder;
     private final Duration ttl;
+    private final Clock clock;
 
 
-    public JwtService(JwtEncoder jwtEncoder, @Value("${jwt.ttl}") Duration ttl) {
+    public JwtService(JwtEncoder jwtEncoder, @Value("${jwt.ttl}") Duration ttl, Clock clock) {
         this.jwtEncoder = jwtEncoder;
         this.ttl = ttl;
+        this.clock = clock;
     }
 
     public String issueToken(UUID userId)
     {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         JwtClaimsSet claimsSet = JwtClaimsSet.builder()
                 .issuer("museumly-backend")
