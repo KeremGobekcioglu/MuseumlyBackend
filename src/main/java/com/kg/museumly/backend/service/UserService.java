@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -126,5 +127,15 @@ public class UserService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "USER_NOT_FOUND", "User no longer exists");
         }
         return user.get();
+    }
+
+    // One statement, no lookup first: the row count says whether the user was still there.
+    @Transactional
+    public void deleteAccount(UUID id)
+    {
+        int deletedRows = userRepository.deleteUserById(id);
+        if (deletedRows == 0) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "USER_NOT_FOUND", "User no longer exists");
+        }
     }
 }

@@ -10,7 +10,8 @@ Run one: `./mvnw test -Dtest=MetCsvImportIntegrationTest`
 | `MetCsvImportIntegrationTest` | CSV importer: filtering, date cleanup, upsert keeps worker state |
 | `MetWorkerPipelineIntegrationTest` | `MetEnrichmentWorker.tick()` with real picker/writer/DB, Met HTTP client mocked |
 | `AuthEdgeCasesIntegrationTest` | Login creates one user row; deleted-user, expired, forged, missing token; blank idToken |
-| `SchemaConstraintsIntegrationTest` | Flyway applied, `status` CHECK, unique `(source, source_id)`, unique `google_sub` |
+| `SchemaConstraintsIntegrationTest` | Flyway applied, `status` CHECK, unique `(source, source_id)`, unique `google_sub`, every foreign key to `users` cascades, every `user_id` column has one |
+| `AccountDeletionIntegrationTest` | `DELETE /me`: only this user's rows go, dead tokens, signing in again, library push at the same time in both orders |
 | `FameWriterIntegrationTest` | `replaceMet` / `replaceCleveland`: clear then fill, other museum untouched |
 | `FameWriterRollbackIntegrationTest` | A failing fill also rolls back the clear (not `@Transactional`) |
 | `AuthFlowTest`, `HealthCheckTest`, `MetEnrichmentWriterTest`, `MetCandidatePickerTest` | Older integration tests (happy-path login, health, writer SQL, picker SQL) |
